@@ -1,0 +1,7 @@
+{
+  "dialect": "postgresql",
+  "schema": "./src/db/schema.ts",
+  "dbCredentials": {
+    "url": "postgresql://neondb_owner:npg_iqJkvKa1gbw7@ep-sweet-violet-b4z3pax1-pooler.c-6.us-east-2.aws.neon.tech/emitra_db?sslmode=require"
+  }
+}
