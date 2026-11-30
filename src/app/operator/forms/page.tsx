@@ -65,7 +65,7 @@ export default function FormsPage() {
       </div>
 
       {/* Featured Banners for Real Official Forms */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 flex flex-col justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-600 text-white font-bold text-sm">
@@ -101,6 +101,24 @@ export default function FormsPage() {
             फ़ॉर्म भरें व प्रिंट करें <ChevronRight size={14} />
           </a>
         </div>
+
+        <div className="rounded-xl border border-blue-300 bg-blue-50/70 p-4 flex flex-col justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-700 text-white font-bold text-sm">
+              8-b
+            </div>
+            <div>
+              <h2 className="font-bold text-blue-950 text-sm">जन्म प्रमाण-पत्र (Birth Certificate)</h2>
+              <p className="text-xs text-blue-800">मूल आधिकारिक 6-पेज प्रारूप (तहसीलदार आवेदन + शपथ पत्र + गवाह + VDO/सरपंच)</p>
+            </div>
+          </div>
+          <a
+            href="/operator/birth-certificate"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition shrink-0"
+          >
+            फ़ॉर्म भरें व प्रिंट करें <ChevronRight size={14} />
+          </a>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -123,6 +141,8 @@ export default function FormsPage() {
                 ? "/operator/income-certificate"
                 : f.code === "2-a"
                 ? "/operator/caste-certificate"
+                : f.code === "8-b"
+                ? "/operator/birth-certificate"
                 : `/operator/fill/${f.code}`;
             return (
               <a key={f.code} href={formUrl} className="card group flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
