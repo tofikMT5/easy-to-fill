@@ -87,6 +87,8 @@ export default function FormsPage() {
                 ? "/operator/caste-certificate"
                 : f.code === "2-b"
                 ? "/operator/bonafide-certificate"
+                : f.code === "8-a"
+                ? "/operator/death-certificate"
                 : f.code === "8-b"
                 ? "/operator/birth-certificate"
                 : `/operator/fill/${f.code}`;
