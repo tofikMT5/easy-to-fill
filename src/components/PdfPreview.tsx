@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import type { Placement } from "@/lib/types";
 import { isIndic, formatDisplayDate } from "@/lib/render";
+import { transliterate } from "@/lib/transliterate";
 
 const BASE = 595.28; // Standard A4 page width (pt)
 
@@ -20,6 +21,7 @@ export interface PdfPreviewProps {
   onFocusPlacement?: (p: Placement | null) => void;
   renderAllPages?: boolean;
   onPageCountChange?: (count: number) => void;
+  typingLang?: "hi" | "en";
 }
 
 export default function PdfPreview({
@@ -36,6 +38,7 @@ export default function PdfPreview({
   onFocusPlacement,
   renderAllPages = true,
   onPageCountChange,
+  typingLang = "hi",
 }: PdfPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(width / BASE);
@@ -136,6 +139,7 @@ export default function PdfPreview({
             onChange={onChange}
             errors={errors}
             onFocusField={onFocusField || onFocusPlacement}
+            typingLang={typingLang}
           />
         ))}
 
@@ -206,6 +210,7 @@ function SinglePage({
   onChange,
   errors,
   onFocusField,
+  typingLang = "hi",
 }: {
   pdfDoc: any;
   pageNum: number;
@@ -218,6 +223,7 @@ function SinglePage({
   onChange?: (key: string, value: string) => void;
   errors?: Record<string, string>;
   onFocusField?: (p: Placement) => void;
+  typingLang?: "hi" | "en";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState(false);
@@ -320,10 +326,12 @@ function SinglePage({
                     width: `${sq * pageScale}px`,
                     height: `${sq * pageScale}px`,
                   }}
-                  className={`interactive-input grid place-items-center rounded transition cursor-pointer ${
-                    checked ? "text-emerald-700 font-bold bg-emerald-50/50" : "hover:bg-amber-100/40 bg-white/40"
+                  className={`interactive-input grid place-items-center rounded-xs transition cursor-pointer border-2 ${
+                    checked
+                      ? "border-emerald-700 bg-emerald-100 text-emerald-800 font-bold"
+                      : "border-amber-600/70 bg-amber-50/60 hover:bg-amber-100/70 hover:border-amber-800"
                   } ${hasError ? "ring-2 ring-red-500 bg-red-50/50" : ""} focus:ring-2 focus:ring-amber-500 focus:outline-none`}
-                  title={p.labelHi || p.label}
+                  title={`${p.labelHi || p.label} - टिक करने के लिए क्लिक करें`}
                 >
                   {checked ? "✓" : ""}
                 </button>
@@ -437,26 +445,50 @@ function SinglePage({
 
             // Interactive Text / Date Field
             const fs = Math.min(p.fontSize || 11.5, boxH * 0.68) * pageScale;
+            const isNumeric =
+              p.key.includes("mobile") ||
+              p.key.includes("inc") ||
+              p.key.includes("income") ||
+              p.key.includes("area") ||
+              p.key.includes("no");
+            const canTransliterate = typingLang === "hi" && !isNumeric;
+
+            const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+              let v = e.target.value;
+              if (canTransliterate && v.endsWith(" ")) {
+                v = transliterate(v);
+              }
+              onChange?.(p.key, v);
+            };
+
+            const handleInputBlur = () => {
+              if (canTransliterate && val) {
+                const t = transliterate(val);
+                if (t !== val) onChange?.(p.key, t);
+              }
+            };
+
             return (
               <input
                 key={`${p.key}-${i}`}
                 type="text"
                 tabIndex={i + 1}
                 value={val}
-                onChange={(e) => onChange?.(p.key, e.target.value)}
+                onChange={handleInputChange}
+                onBlur={handleInputBlur}
                 onFocus={() => onFocusField?.(p)}
                 placeholder={p.labelHi || p.label}
                 style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input w-full h-full px-1 font-medium transition outline-none text-slate-900 ${
+                className={`interactive-input w-full h-full px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError
-                    ? "border-b-2 border-red-500 bg-red-50/60"
+                    ? "border-b-2 border-red-500 bg-red-100/50"
                     : isHighlighted
-                    ? "border-b-2 border-amber-500 bg-amber-50/50"
-                    : "border-b border-amber-600/30 hover:border-amber-600 hover:bg-white/80 bg-amber-50/15"
-                } focus:border-b-2 focus:border-amber-600 focus:bg-white focus:shadow-xs`}
-                title={`${p.labelHi} (${p.label})`}
+                    ? "border-b-2 border-amber-600 bg-amber-100/70 shadow-xs"
+                    : "border-b-2 border-dashed border-amber-500/50 hover:border-amber-600 bg-amber-50/30 hover:bg-amber-100/50"
+                } focus:border-b-2 focus:border-solid focus:border-amber-700 focus:bg-white focus:shadow-xs`}
+                title={`${p.labelHi} (${p.label}) - सीधे यहाँ क्लिक करके लिखें`}
               />
             );
           })}

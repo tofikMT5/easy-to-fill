@@ -127,6 +127,68 @@ const DICTIONARY: Record<string, string> = {
   jhunjhunu: "झुंझुनू",
   bharatpur: "भरतपुर",
   nagaur: "नागौर",
+  bassi: "बस्सी",
+  gramin: "ग्रामीण",
+  nagariya: "नगरीय",
+  rampura: "रामपुरा",
+  kisan: "किसान",
+  kheti: "खेती",
+  majdoori: "मजदूरी",
+  grihini: "गृहिणी",
+  chhatra: "छात्र",
+  patwari: "पटवारी",
+  tehsildar: "तहसीलदार",
+  sarpanch: "सरपंच",
+  shrimati: "श्रीमती",
+  srimati: "श्रीमती",
+  devi: "देवी",
+  lal: "लाल",
+  kumar: "कुमार",
+  prarthi: "प्रार्थी",
+  aay: "आय",
+  praman: "प्रमाण",
+  patra: "पत्र",
+  shasan: "शासन",
+  pension: "पेंशन",
+  sewa: "सेवा",
+  sevayojan: "सेवायोजन",
+  vyavasay: "व्यवसाय",
+  vyapar: "व्यापार",
+  dokan: "दुकान",
+  makan: "मकान",
+  number: "नंबर",
+  no: "नं.",
+  mohalla: "मोहल्ला",
+  post: "पोस्ट",
+  janpad: "जनपद",
+  tehsil: "तहसील",
+  zilla: "जिला",
+  jila: "जिला",
+  rajsthan: "राजस्थान",
+  sthai: "स्थाई",
+  pata: "पता",
+  karan: "कारण",
+  chhatravritti: "छात्रवृत्ति",
+  shiksha: "शिक्षा",
+  yojna: "योजना",
+  yojana: "योजना",
+  hetu: "हेतु",
+  sarkari: "सरकारी",
+  aawedan: "आवेदन",
+  aavedan: "आवेदन",
+  varshik: "वार्षिक",
+  kul: "कुल",
+  parivar: "परिवार",
+  sadasya: "सदस्य",
+  krishi: "कृषि",
+  bhumi: "भूमि",
+  kshetraphal: "क्षेत्रफल",
+  kushal: "कुशल",
+  akushal: "अकुशल",
+  bhumihin: "भूमिहीन",
+  khetihar: "खेतिहर",
+  ru: "रु.",
+  rs: "रु.",
 };
 
 const FALLBACK_CONS: Array<[string, string]> = [
@@ -228,25 +290,17 @@ function fallbackTransliterate(word: string): string {
   return out;
 }
 
-/** Transliterate a string (names/words/Hinglish) to Devanagari. */
+/** Transliterate a string (names/words/Hinglish) to Devanagari. Preserves existing Devanagari, punctuation, numbers, and spacing. */
 export function transliterate(input: string): string {
   if (!input) return "";
-  const trimmed = input.trim();
-  if (!trimmed) return "";
-  const hasDevanagari = /[\u0900-\u097F]/.test(trimmed);
-  if (hasDevanagari) return trimmed;
 
-  const parts = trimmed.split(/(\s+)/).map((part) => {
-    if (/^\s+$/.test(part)) return part;
-    const key = part.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (!key) return part;
-    const hit = DICTIONARY[key];
-    if (hit) return hit;
+  return input.replace(/([a-zA-Z]+)/g, (match) => {
+    const key = match.toLowerCase();
+    if (DICTIONARY[key]) return DICTIONARY[key];
     const stripped = key.replace(/[aieuo]+$/g, "");
     if (stripped && DICTIONARY[stripped]) return DICTIONARY[stripped];
     return fallbackTransliterate(key);
   });
-  return parts.join("").replace(/\s+/g, " ").trim();
 }
 
 /** Transliterate input with smart spacing (used by the form UI). */

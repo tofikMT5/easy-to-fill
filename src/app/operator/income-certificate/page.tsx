@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Printer, Save, CheckCircle2, RotateCcw, ZoomIn, ZoomOut, Send } from "lucide-react";
+import { ArrowLeft, Printer, Save, CheckCircle2, RotateCcw, ZoomIn, ZoomOut, Languages, Keyboard } from "lucide-react";
 import PdfPreview from "@/components/PdfPreview";
 import { transliterate } from "@/lib/transliterate";
 import { api } from "@/lib/api";
@@ -32,87 +32,88 @@ function p(item: Partial<Placement> & {
   };
 }
 
-// Exact placements on Aay Praman Patra (Letter size: 612 x 792 pt)
+// Exact baseline-aligned placements on Aay Praman Patra (Letter size: 612 x 792 pt)
 const INCOME_PLACEMENTS: Placement[] = [
   // --- Page 1 ---
   // 1. Service Type checkboxes (ग्रामीण / नगरीय)
-  p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 320, y: 70, w: 16, h: 16, page: 1 }),
-  p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 382, y: 70, w: 16, h: 16, page: 1 }),
+  p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 325, y: 69, w: 18, h: 18, page: 1 }),
+  p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 395, y: 69, w: 18, h: 18, page: 1 }),
 
-  // 2. Applicant Name
-  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 122, y: 94, w: 440, h: 20, page: 1, language: "hi", required: true }),
+  // 2. Applicant Name (baseline 105.4)
+  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 130, y: 88, w: 432, h: 20, page: 1, language: "hi", required: true }),
 
-  // 3. Father / Husband / Guardian Name
-  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 172, y: 126, w: 390, h: 20, page: 1, language: "hi", required: true }),
+  // 3. Father / Husband / Guardian Name (baseline 137.5)
+  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 180, y: 120, w: 382, h: 20, page: 1, language: "hi", required: true }),
 
-  // 4. Mother Name
-  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 124, y: 158, w: 438, h: 20, page: 1, language: "hi" }),
+  // 4. Mother Name (baseline 169.4)
+  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 135, y: 152, w: 427, h: 20, page: 1, language: "hi" }),
 
-  // 5(क) House No & Mobile
-  p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 148, y: 214, w: 115, h: 20, page: 1, language: "en" }),
-  p({ key: "mobile_no", type: "text", label: "Mobile No.", labelHi: "मोबाईल नम्बर", x: 352, y: 214, w: 210, h: 20, page: 1, language: "en" }),
+  // 5(क) House No & Mobile (baseline 225.8)
+  p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 152, y: 208, w: 112, h: 20, page: 1, language: "en" }),
+  p({ key: "mobile_no", type: "text", label: "Mobile No.", labelHi: "मोबाईल नम्बर", x: 355, y: 208, w: 207, h: 20, page: 1, language: "en" }),
 
-  // 5(ख) Mohalla / Post
-  p({ key: "mohalla_post", type: "text", label: "Mohalla / Post", labelHi: "मौहल्ला/पोस्ट", x: 154, y: 244, w: 408, h: 20, page: 1, language: "hi" }),
+  // 5(ख) Mohalla / Post (baseline 255.8)
+  p({ key: "mohalla_post", type: "text", label: "Mohalla / Post", labelHi: "मौहल्ला/पोस्ट", x: 158, y: 238, w: 404, h: 20, page: 1, language: "hi" }),
 
-  // 5(ग) District & 5(घ) Tehsil
-  p({ key: "janpad", type: "text", label: "District / Janpad", labelHi: "जनपद", x: 114, y: 274, w: 180, h: 20, page: 1, language: "hi" }),
-  p({ key: "tehsil", type: "text", label: "Tehsil", labelHi: "तहसील", x: 362, y: 274, w: 200, h: 20, page: 1, language: "hi" }),
+  // 5(ग) District & 5(घ) Tehsil (baseline 286.1)
+  p({ key: "janpad", type: "text", label: "District / Janpad", labelHi: "जनपद", x: 118, y: 269, w: 176, h: 20, page: 1, language: "hi" }),
+  p({ key: "tehsil", type: "text", label: "Tehsil", labelHi: "तहसील", x: 366, y: 269, w: 196, h: 20, page: 1, language: "hi" }),
 
-  // 5(ङ) Village Name
-  p({ key: "village_name", type: "text", label: "Village Name (Hindi)", labelHi: "ग्राम का नाम (हिंदी में)", x: 192, y: 302, w: 370, h: 20, page: 1, language: "hi" }),
+  // 5(ङ) Village Name (baseline 314.2)
+  p({ key: "village_name", type: "text", label: "Village Name (Hindi)", labelHi: "ग्राम का नाम (हिंदी में)", x: 196, y: 297, w: 366, h: 20, page: 1, language: "hi" }),
 
-  // 6. Permanent Address (Line 1 & Line 2)
-  p({ key: "permanent_address_1", type: "text", label: "Permanent Address (Line 1)", labelHi: "स्थाई पता (पंक्ति 1)", x: 122, y: 330, w: 440, h: 20, page: 1, language: "hi" }),
-  p({ key: "permanent_address_2", type: "text", label: "Permanent Address (Line 2)", labelHi: "स्थाई पता (पंक्ति 2)", x: 85, y: 352, w: 477, h: 20, page: 1, language: "hi" }),
+  // 6. Permanent Address (Line 1 & Line 2) (baseline 342.5 & 363.4)
+  p({ key: "permanent_address_1", type: "text", label: "Permanent Address (Line 1)", labelHi: "स्थाई पता (पंक्ति 1)", x: 126, y: 325, w: 436, h: 20, page: 1, language: "hi" }),
+  p({ key: "permanent_address_2", type: "text", label: "Permanent Address (Line 2)", labelHi: "स्थाई पता (पंक्ति 2)", x: 85, y: 346, w: 477, h: 20, page: 1, language: "hi" }),
 
-  // 7. Occupation
-  p({ key: "occupation", type: "text", label: "Occupation", labelHi: "व्यवसाय", x: 125, y: 382, w: 437, h: 20, page: 1, language: "hi" }),
+  // 7. Occupation (baseline 393.8)
+  p({ key: "occupation", type: "text", label: "Occupation", labelHi: "व्यवसाय", x: 128, y: 376, w: 434, h: 20, page: 1, language: "hi" }),
 
   // 8. Family Members Table (5 rows x 3 input columns)
-  // Row 1
-  p({ key: "member_1_name", type: "text", label: "Member 1 Name", labelHi: "सदस्य 1 का नाम", x: 112, y: 477, w: 163, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_1_occ", type: "text", label: "Member 1 Occupation", labelHi: "सदस्य 1 व्यवसाय", x: 277, y: 477, w: 137, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_1_inc", type: "text", label: "Member 1 Income", labelHi: "सदस्य 1 आय (वार्षिक)", x: 416, y: 477, w: 136, h: 26, page: 1, language: "en" }),
+  // Row 1 (top 477, h 25.5)
+  p({ key: "member_1_name", type: "text", label: "Member 1 Name", labelHi: "सदस्य 1 का नाम", x: 112, y: 477, w: 163, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_1_occ", type: "text", label: "Member 1 Occupation", labelHi: "सदस्य 1 व्यवसाय", x: 277, y: 477, w: 137, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_1_inc", type: "text", label: "Member 1 Income", labelHi: "सदस्य 1 आय (वार्षिक)", x: 416, y: 477, w: 136, h: 25.5, page: 1, language: "en" }),
 
-  // Row 2
-  p({ key: "member_2_name", type: "text", label: "Member 2 Name", labelHi: "सदस्य 2 का नाम", x: 112, y: 503, w: 163, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_2_occ", type: "text", label: "Member 2 Occupation", labelHi: "सदस्य 2 व्यवसाय", x: 277, y: 503, w: 137, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_2_inc", type: "text", label: "Member 2 Income", labelHi: "सदस्य 2 आय (वार्षिक)", x: 416, y: 503, w: 136, h: 26, page: 1, language: "en" }),
+  // Row 2 (top 503, h 25.5)
+  p({ key: "member_2_name", type: "text", label: "Member 2 Name", labelHi: "सदस्य 2 का नाम", x: 112, y: 503, w: 163, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_2_occ", type: "text", label: "Member 2 Occupation", labelHi: "सदस्य 2 व्यवसाय", x: 277, y: 503, w: 137, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_2_inc", type: "text", label: "Member 2 Income", labelHi: "सदस्य 2 आय (वार्षिक)", x: 416, y: 503, w: 136, h: 25.5, page: 1, language: "en" }),
 
-  // Row 3
-  p({ key: "member_3_name", type: "text", label: "Member 3 Name", labelHi: "सदस्य 3 का नाम", x: 112, y: 529, w: 163, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_3_occ", type: "text", label: "Member 3 Occupation", labelHi: "सदस्य 3 व्यवसाय", x: 277, y: 529, w: 137, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_3_inc", type: "text", label: "Member 3 Income", labelHi: "सदस्य 3 आय (वार्षिक)", x: 416, y: 529, w: 136, h: 26, page: 1, language: "en" }),
+  // Row 3 (top 529, h 25.5)
+  p({ key: "member_3_name", type: "text", label: "Member 3 Name", labelHi: "सदस्य 3 का नाम", x: 112, y: 529, w: 163, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_3_occ", type: "text", label: "Member 3 Occupation", labelHi: "सदस्य 3 व्यवसाय", x: 277, y: 529, w: 137, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_3_inc", type: "text", label: "Member 3 Income", labelHi: "सदस्य 3 आय (वार्षिक)", x: 416, y: 529, w: 136, h: 25.5, page: 1, language: "en" }),
 
-  // Row 4
-  p({ key: "member_4_name", type: "text", label: "Member 4 Name", labelHi: "सदस्य 4 का नाम", x: 112, y: 555, w: 163, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_4_occ", type: "text", label: "Member 4 Occupation", labelHi: "सदस्य 4 व्यवसाय", x: 277, y: 555, w: 137, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_4_inc", type: "text", label: "Member 4 Income", labelHi: "सदस्य 4 आय (वार्षिक)", x: 416, y: 555, w: 136, h: 26, page: 1, language: "en" }),
+  // Row 4 (top 555, h 25.5)
+  p({ key: "member_4_name", type: "text", label: "Member 4 Name", labelHi: "सदस्य 4 का नाम", x: 112, y: 555, w: 163, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_4_occ", type: "text", label: "Member 4 Occupation", labelHi: "सदस्य 4 व्यवसाय", x: 277, y: 555, w: 137, h: 25.5, page: 1, language: "hi" }),
+  p({ key: "member_4_inc", type: "text", label: "Member 4 Income", labelHi: "सदस्य 4 आय (वार्षिक)", x: 416, y: 555, w: 136, h: 25.5, page: 1, language: "en" }),
 
-  // Row 5
-  p({ key: "member_5_name", type: "text", label: "Member 5 Name", labelHi: "सदस्य 5 का नाम", x: 112, y: 581, w: 163, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_5_occ", type: "text", label: "Member 5 Occupation", labelHi: "सदस्य 5 व्यवसाय", x: 277, y: 581, w: 137, h: 26, page: 1, language: "hi" }),
-  p({ key: "member_5_inc", type: "text", label: "Member 5 Income", labelHi: "सदस्य 5 आय (वार्षिक)", x: 416, y: 581, w: 136, h: 26, page: 1, language: "en" }),
+  // Row 5 (top 581, h 26.5)
+  p({ key: "member_5_name", type: "text", label: "Member 5 Name", labelHi: "सदस्य 5 का नाम", x: 112, y: 581, w: 163, h: 26.5, page: 1, language: "hi" }),
+  p({ key: "member_5_occ", type: "text", label: "Member 5 Occupation", labelHi: "सदस्य 5 व्यवसाय", x: 277, y: 581, w: 137, h: 26.5, page: 1, language: "hi" }),
+  p({ key: "member_5_inc", type: "text", label: "Member 5 Income", labelHi: "सदस्य 5 आय (वार्षिक)", x: 416, y: 581, w: 136, h: 26.5, page: 1, language: "en" }),
 
   // 9. Categories
-  p({ key: "unskilled_income", type: "text", label: "Unskilled Labour Income", labelHi: "9.1 अकुशल भूमिहीन मजदूर आय रु.", x: 315, y: 654, w: 247, h: 20, page: 1, language: "en" }),
-  p({ key: "skilled_income", type: "text", label: "Skilled Labour Income", labelHi: "9.2 कुशल मजदूर आय रु.", x: 290, y: 683, w: 272, h: 20, page: 1, language: "en" }),
-  p({ key: "agri_village", type: "text", label: "Agri Village", labelHi: "9.3 ग्राम", x: 210, y: 711, w: 80, h: 20, page: 1, language: "hi" }),
-  p({ key: "agri_area", type: "text", label: "Agri Area (Hectares)", labelHi: "क्षेत्रफल (हे०)", x: 365, y: 711, w: 85, h: 20, page: 1, language: "en" }),
-  p({ key: "agri_income", type: "text", label: "Agri Income", labelHi: "आय रु.", x: 500, y: 711, w: 65, h: 20, page: 1, language: "en" }),
+  p({ key: "unskilled_income", type: "text", label: "Unskilled Labour Income", labelHi: "9.1 अकुशल भूमिहीन मजदूर आय रु.", x: 315, y: 649, w: 247, h: 20, page: 1, language: "en" }),
+  p({ key: "skilled_income", type: "text", label: "Skilled Labour Income", labelHi: "9.2 कुशल मजदूर आय रु.", x: 290, y: 678, w: 272, h: 20, page: 1, language: "en" }),
+  p({ key: "agri_village", type: "text", label: "Agri Village", labelHi: "9.3 ग्राम", x: 212, y: 706, w: 82, h: 20, page: 1, language: "hi" }),
+  p({ key: "agri_area", type: "text", label: "Agri Area (Hectares)", labelHi: "क्षेत्रफल (हे०)", x: 368, y: 706, w: 85, h: 20, page: 1, language: "en" }),
+  p({ key: "agri_income", type: "text", label: "Agri Income", labelHi: "आय रु.", x: 504, y: 706, w: 62, h: 20, page: 1, language: "en" }),
 
   // --- Page 2 ---
-  p({ key: "pension_income", type: "text", label: "Pension Income", labelHi: "9.4 पेंशन से आय रु.", x: 185, y: 43, w: 195, h: 20, page: 2, language: "en" }),
-  p({ key: "service_income", type: "text", label: "Service Income", labelHi: "9.5 सेवायोजन से आय रु.", x: 375, y: 72, w: 187, h: 20, page: 2, language: "en" }),
-  p({ key: "business_income", type: "text", label: "Business Income", labelHi: "9.6 निजी व्यवसाय से आय रु.", x: 305, y: 121, w: 257, h: 20, page: 2, language: "en" }),
-  p({ key: "other_income", type: "text", label: "Other Sources Income", labelHi: "9.7 अन्य स्रोतों से आय रु.", x: 200, y: 149, w: 180, h: 20, page: 2, language: "en" }),
-  p({ key: "total_income", type: "text", label: "Total Annual Family Income", labelHi: "10. परिवार की कुल वार्षिक आय रु.", x: 235, y: 177, w: 200, h: 20, page: 2, language: "en" }),
-  p({ key: "purpose", type: "text", label: "Purpose of Certificate", labelHi: "11. प्रमाण पत्र बनवाने का कारण", x: 220, y: 205, w: 342, h: 20, page: 2, language: "hi" }),
+  p({ key: "pension_income", type: "text", label: "Pension Income", labelHi: "9.4 पेंशन से आय रु.", x: 188, y: 38, w: 195, h: 20, page: 2, language: "en" }),
+  p({ key: "service_income", type: "text", label: "Service Income", labelHi: "9.5 सेवायोजन से आय रु.", x: 378, y: 67, w: 184, h: 20, page: 2, language: "en" }),
+  p({ key: "business_income", type: "text", label: "Business Income", labelHi: "9.6 निजी व्यवसाय से आय रु.", x: 305, y: 115, w: 257, h: 20, page: 2, language: "en" }),
+  p({ key: "other_income", type: "text", label: "Other Sources Income", labelHi: "9.7 अन्य स्रोतों से आय रु.", x: 202, y: 144, w: 180, h: 20, page: 2, language: "en" }),
+  p({ key: "total_income", type: "text", label: "Total Annual Family Income", labelHi: "10. परिवार की कुल वार्षिक आय रु.", x: 238, y: 172, w: 200, h: 20, page: 2, language: "en" }),
+  p({ key: "purpose", type: "text", label: "Purpose of Certificate", labelHi: "11. प्रमाण पत्र बनवाने का कारण", x: 222, y: 200, w: 340, h: 20, page: 2, language: "hi" }),
 ];
 
 export default function AayPramanPatraPage() {
   const router = useRouter();
+  const [typingLang, setTypingLang] = useState<"hi" | "en">("hi");
   const [values, setValues] = useState<Record<string, string>>({
     service_type_gramin: "true",
     service_type_nagariya: "false",
@@ -123,6 +124,18 @@ export default function AayPramanPatraPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+
+  // Shortcut Ctrl+G to switch Hindi / English typing
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        setTypingLang((l) => (l === "hi" ? "en" : "hi"));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   function setVal(key: string, val: string) {
     if (key === "service_type_gramin" && val === "true") {
@@ -221,16 +234,6 @@ export default function AayPramanPatraPage() {
     }
   }
 
-  // Floating Hinglish Suggestion
-  const activeVal = activePlacement ? values[activePlacement.key] ?? "" : "";
-  const showHinglishHint =
-    activePlacement &&
-    activePlacement.language === "hi" &&
-    activeVal &&
-    !/[\u0900-\u097F]/.test(activeVal) &&
-    activePlacement.type !== "checkbox";
-  const transliterated = showHinglishHint ? transliterate(activeVal) : null;
-
   return (
     <div className="mx-auto max-w-5xl space-y-4 pb-16">
       {/* Top sticky action toolbar (Hidden when printing) */}
@@ -238,7 +241,7 @@ export default function AayPramanPatraPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push("/operator/forms")}
-            className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition"
+            className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition cursor-pointer"
             title="Back to Form Library"
           >
             <ArrowLeft size={16} />
@@ -256,13 +259,42 @@ export default function AayPramanPatraPage() {
         </div>
 
         {/* Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Language Typing Mode Switch (Red box in user's screenshot) */}
+          <div className="flex items-center rounded-lg border border-amber-300 bg-amber-50/90 p-0.5 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setTypingLang("hi")}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                typingLang === "hi"
+                  ? "bg-amber-600 text-white shadow-xs"
+                  : "text-amber-900 hover:bg-amber-200/50"
+              }`}
+              title="हिंदी टाइपिंग: अंग्रेजी में लिखें, स्पेस दबाते ही हिंदी हो जाएगा (Ctrl+G)"
+            >
+              <span>🇮🇳 हिंदी टाइपिंग</span>
+              {typingLang === "hi" && <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypingLang("en")}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                typingLang === "en"
+                  ? "bg-emerald-700 text-white shadow-xs"
+                  : "text-gray-600 hover:bg-gray-200/60"
+              }`}
+              title="English typing mode (Ctrl+G)"
+            >
+              <span>🇬🇧 English</span>
+            </button>
+          </div>
+
           {/* Zoom controls */}
           <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs">
             <button
               type="button"
               onClick={() => setDocWidth((w) => Math.max(580, w - 60))}
-              className="p-1 hover:text-black text-gray-500 rounded"
+              className="p-1 hover:text-black text-gray-500 rounded cursor-pointer"
               title="Zoom out"
             >
               <ZoomOut size={14} />
@@ -273,7 +305,7 @@ export default function AayPramanPatraPage() {
             <button
               type="button"
               onClick={() => setDocWidth((w) => Math.min(960, w + 60))}
-              className="p-1 hover:text-black text-gray-500 rounded"
+              className="p-1 hover:text-black text-gray-500 rounded cursor-pointer"
               title="Zoom in"
             >
               <ZoomIn size={14} />
@@ -283,7 +315,7 @@ export default function AayPramanPatraPage() {
           <button
             type="button"
             onClick={handleFillSample}
-            className="btn btn-soft !py-1.5 !px-2.5 text-xs"
+            className="btn btn-soft !py-1.5 !px-2.5 text-xs cursor-pointer"
             title="नमूना डेटा भरें"
           >
             <CheckCircle2 size={13} className="text-amber-600" /> नमूना भरें
@@ -292,7 +324,7 @@ export default function AayPramanPatraPage() {
           <button
             type="button"
             onClick={handleClear}
-            className="btn btn-soft !py-1.5 !px-2 text-xs text-gray-600"
+            className="btn btn-soft !py-1.5 !px-2 text-xs text-gray-600 cursor-pointer"
             title="साफ़ करें"
           >
             <RotateCcw size={13} />
@@ -302,14 +334,14 @@ export default function AayPramanPatraPage() {
             variant="pine"
             onClick={handleSave}
             disabled={busy}
-            className="!py-1.5 !px-3.5 text-xs"
+            className="!py-1.5 !px-3.5 text-xs cursor-pointer"
           >
             <Save size={14} /> {busy ? "Saving…" : "Save"}
           </Button>
 
           <Button
             onClick={() => window.print()}
-            className="!py-1.5 !px-4 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+            className="!py-1.5 !px-4 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs cursor-pointer"
           >
             <Printer size={15} /> प्रिंट निकालें (Print)
           </Button>
@@ -317,9 +349,20 @@ export default function AayPramanPatraPage() {
       </div>
 
       {/* Helper Banner on Screen */}
-      <div className="no-print mx-auto max-w-3xl text-center text-xs text-[color:var(--color-ink-mute)]">
-        <span className="font-semibold text-emerald-800">सीधे दस्तावेज़ पर भरें (Direct Click-to-Fill):</span>{" "}
-        दस्तावेज़ में जहाँ भी खाली लाइन या बॉक्स है, सीधे क्लिक करके लिखें। (Tab से अगले फ़ील्ड पर जाएँ)
+      <div className="no-print mx-auto max-w-3xl flex items-center justify-between gap-3 px-4 py-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950">
+        <div>
+          <span className="font-bold text-amber-900">✍️ सीधे दस्तावेज़ पर भरें:</span>{" "}
+          दस्तावेज़ में बने खाली खानों या डॉटेड लाइनों पर क्लिक करके टाइप करें।
+        </div>
+        <div className="flex items-center gap-1.5 text-[11px] text-amber-800 font-medium shrink-0">
+          <Keyboard size={13} />
+          {typingLang === "hi" ? (
+            <span>हिंदी मोड सक्रिय: अंग्रेजी में लिखें, <b>Space</b> दबाते ही देवनागरी होगा</span>
+          ) : (
+            <span>English Mode: Direct English text</span>
+          )}
+          <span className="opacity-60">(Ctrl+G)</span>
+        </div>
       </div>
 
       {/* The Authentic 2-Page Government PDF Document with Interactive Field Overlay */}
@@ -334,25 +377,9 @@ export default function AayPramanPatraPage() {
           errors={errors}
           renderAllPages={true}
           onFocusPlacement={(p) => setActivePlacement(p)}
+          typingLang={typingLang}
         />
       </div>
-
-      {/* Floating Hinglish-to-Devanagari Transliteration Suggestion */}
-      {showHinglishHint && transliterated && transliterated !== activeVal && (
-        <div className="no-print fixed bottom-8 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/95 px-4 py-2 shadow-lg backdrop-blur">
-          <span className="text-xs text-amber-900 font-medium">हिंदी सुझाव:</span>
-          <button
-            type="button"
-            onClick={() => {
-              if (activePlacement) setVal(activePlacement.key, transliterated);
-            }}
-            className="flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-0.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition"
-          >
-            <Send size={11} />
-            <span className="hindi">{transliterated}</span>
-          </button>
-        </div>
-      )}
 
       {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
     </div>
