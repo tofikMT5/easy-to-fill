@@ -67,7 +67,7 @@ export default function OperatorLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* sidebar */}
-      <aside className="card-pine flex w-60 shrink-0 flex-col p-4 lg:rounded-none">
+      <aside className="no-print card-pine flex w-60 shrink-0 flex-col p-4 lg:rounded-none">
         <div className="flex items-center gap-2.5 px-2 py-2">
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-[color:var(--color-saffron)]">
             <Landmark size={18} color="#fff" />
@@ -108,7 +108,7 @@ export default function OperatorLayout({ children }: { children: ReactNode }) {
 
       {/* main */}
       <div className="min-w-0 flex-1 bg-paper">
-        <header className="flex h-14 items-center justify-between border-b border-[color:var(--color-line)] bg-[color:var(--color-card)]/80 px-6 backdrop-blur">
+        <header className="no-print flex h-14 items-center justify-between border-b border-[color:var(--color-line)] bg-[color:var(--color-card)]/80 px-6 backdrop-blur">
           <div className="flex items-center gap-2 text-sm text-[color:var(--color-ink-mute)]">
             <span className="badge badge-pine">e-Mitra kiosk</span>
             <span className="hidden sm:inline">Rajasthan</span>

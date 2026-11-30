@@ -143,73 +143,165 @@ export default function PdfPreview({
           />
         ))}
 
-      {/* Print Styles */}
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: letter portrait;
-            margin: 0mm;
-          }
-          html,
-          body {
-            background: #ffffff !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            color: #000000 !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          .no-print,
-          aside,
-          header,
-          nav,
-          footer {
-            display: none !important;
-          }
-          .document-container {
-            gap: 0 !important;
-            width: 100% !important;
-          }
-          .print-page-sheet {
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            page-break-after: always !important;
-            break-after: page !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            width: 100% !important;
-          }
-          .interactive-input {
-            border: none !important;
-            border-bottom: none !important;
-            background: transparent !important;
-            outline: none !important;
-            box-shadow: none !important;
-            color: #000000 !important;
-          }
-          .interactive-input span {
-            border: none !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            color: #000000 !important;
-          }
-          .interactive-input::placeholder {
-            color: transparent !important;
-            opacity: 0 !important;
-            display: none !important;
-          }
-          button.interactive-input {
-            border: none !important;
-            background: transparent !important;
-          }
-        }
-      `}</style>
+      {/* Universal Bulletproof Print Engine Styles injected directly into DOM */}
+      <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
     </div>
   );
 }
+
+const PRINT_CSS = `
+@media print {
+  @page {
+    size: auto;
+    margin: 0mm !important;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Neutralize all margins, paddings and gaps from layout wrappers */
+  html body,
+  html body div,
+  html body main {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+  .no-print, aside, header, nav, footer, .badge, .toast, [role="status"], [role="alert"], button:not(.print-field-box) {
+    display: none !important;
+  }
+  .document-container {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: transparent !important;
+  }
+  .print-page-sheet {
+    position: relative !important;
+    display: block !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  .print-page-sheet + .print-page-sheet {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+  .print-page-sheet canvas,
+  .print-canvas {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    object-fit: fill !important;
+    z-index: 1 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-page-sheet .form-overlay {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+  }
+  .print-field {
+    position: absolute !important;
+    left: var(--print-left) !important;
+    top: var(--print-top) !important;
+    width: var(--print-width) !important;
+    height: var(--print-height) !important;
+    font-size: var(--print-fs) !important;
+    line-height: var(--print-height) !important;
+    border: none !important;
+    border-bottom: none !important;
+    background: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+    padding: 0 1px !important;
+    margin: 0 !important;
+    font-weight: 600 !important;
+    box-sizing: border-box !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  select.print-field {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background: transparent !important;
+    border: none !important;
+  }
+  button.print-field,
+  .print-field-box {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-field-box .print-check-mark,
+  .print-field-box span {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+    font-size: var(--print-fs) !important;
+    font-weight: 900 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .interactive-input::placeholder,
+  .print-field::placeholder {
+    color: transparent !important;
+    opacity: 0 !important;
+    display: none !important;
+  }
+}
+`;
 
 function SinglePage({
   pdfDoc,
@@ -243,6 +335,7 @@ function SinglePage({
   const [rendered, setRendered] = useState(false);
   const [pageHeight, setPageHeight] = useState((width / 612) * 792);
   const [pageScale, setPageScale] = useState(scale || width / 612);
+  const [pagePtSize, setPagePtSize] = useState({ width: 595.28, height: 841.89 });
 
   // Floating Transliteration Suggestion Box
   const [suggestionBox, setSuggestionBox] = useState<{
@@ -278,6 +371,7 @@ function SinglePage({
         if (!cancelled) {
           setPageHeight(vp.height);
           setPageScale(s);
+          setPagePtSize({ width: vp1.width, height: vp1.height });
         }
 
         const canvas = canvasRef.current;
@@ -291,7 +385,7 @@ function SinglePage({
           renderTaskRef.current = null;
         }
 
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = Math.min(2.5, Math.max(2, window.devicePixelRatio || 1));
         canvas.width = Math.floor(vp.width * dpr);
         canvas.height = Math.floor(vp.height * dpr);
         canvas.style.width = `${vp.width}px`;
@@ -333,10 +427,10 @@ function SinglePage({
       style={{ width: `${width}px`, minHeight: `${pageHeight}px` }}
     >
       {/* Background PDF Canvas */}
-      <canvas ref={canvasRef} className="block w-full h-auto" />
+      <canvas ref={canvasRef} className="print-canvas block w-full h-auto" />
 
       {/* Interactive On-Document Form Overlay - Always active and clickable */}
-      <div className="absolute inset-0 z-10 pointer-events-auto">
+      <div className="form-overlay absolute inset-0 z-10 pointer-events-auto">
         {placements.map((p, i) => {
           const val = values[p.key] ?? "";
           const isCheckbox = p.type === "checkbox" || p.type === "tick";
@@ -345,12 +439,29 @@ function SinglePage({
           const hasError = !!errors?.[p.key];
           const isHighlighted = highlightKey === p.key;
 
+          const docW = pagePtSize.width || BASE;
+          const docH = pagePtSize.height || (BASE * 1.414);
+          const lp = (p.x / docW) * 100;
+          const tp = (p.y / docH) * 100;
+          const wp = (p.w / docW) * 100;
+          const hp = (p.h / docH) * 100;
+          const fontPt = p.fontSize || 11.5;
+
+          const printCustomVars: React.CSSProperties = {
+            ["--print-left" as any]: `${lp}%`,
+            ["--print-top" as any]: `${tp}%`,
+            ["--print-width" as any]: `${wp}%`,
+            ["--print-height" as any]: `${hp}%`,
+            ["--print-fs" as any]: `${fontPt}pt`,
+          };
+
           const baseStyle: React.CSSProperties = {
             position: "absolute",
             left: `${p.x * pageScale}px`,
             top: `${boxY * pageScale}px`,
             width: `${p.w * pageScale}px`,
             height: `${boxH * pageScale}px`,
+            ...printCustomVars,
           };
 
           // Checkbox / Tick placement
@@ -362,18 +473,12 @@ function SinglePage({
               return (
                 <div
                   key={`${p.key}-${i}`}
-                  style={{
-                    position: "absolute",
-                    left: `${p.x * pageScale}px`,
-                    top: `${p.y * pageScale}px`,
-                    width: `${p.w * pageScale}px`,
-                    height: `${p.h * pageScale}px`,
-                  }}
-                  className="flex items-center text-emerald-800 font-bold"
+                  style={baseStyle}
+                  className="print-field print-field-box flex items-center justify-center text-emerald-800 font-bold"
                 >
                   <span
                     style={{ width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
-                    className="grid place-items-center text-xs font-bold"
+                    className="print-check-mark grid place-items-center text-xs font-bold"
                   >
                     {checked ? "✓" : ""}
                   </span>
@@ -388,14 +493,8 @@ function SinglePage({
                 tabIndex={i + 1}
                 onClick={() => onChange?.(p.key, checked ? "false" : "true")}
                 onFocus={() => onFocusField?.(p)}
-                style={{
-                  position: "absolute",
-                  left: `${p.x * pageScale}px`,
-                  top: `${p.y * pageScale}px`,
-                  width: `${p.w * pageScale}px`,
-                  height: `${p.h * pageScale}px`,
-                }}
-                className={`interactive-input group flex items-center gap-1 rounded-sm px-0.5 transition cursor-pointer select-none ${
+                style={baseStyle}
+                className={`interactive-input print-field print-field-box group flex items-center justify-center rounded-sm px-0.5 transition cursor-pointer select-none ${
                   checked
                     ? "bg-emerald-100/50 text-emerald-900 border border-emerald-500/70"
                     : "hover:bg-amber-100/60 text-slate-700 border border-dashed border-amber-500/60 hover:border-amber-700 bg-amber-50/40"
@@ -404,7 +503,7 @@ function SinglePage({
               >
                 <span
                   style={{ width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
-                  className={`grid place-items-center rounded-xs border-2 text-xs font-bold shrink-0 transition ${
+                  className={`print-check-mark grid place-items-center rounded-xs border-2 text-xs font-bold shrink-0 transition ${
                     checked
                       ? "border-emerald-700 bg-emerald-600 text-white"
                       : "border-amber-600/70 bg-white hover:border-amber-800"
@@ -416,35 +515,35 @@ function SinglePage({
             );
           }
 
-            // Static read-only placement
-            if (p.type === "static") {
-              const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
-              return (
-                <div
-                  key={`${p.key}-${i}`}
-                  style={baseStyle}
-                  className="flex items-center justify-center text-gray-600 font-medium whitespace-nowrap overflow-hidden select-none pointer-events-none"
-                >
-                  <span style={{ fontSize: `${fs}px` }}>{p.value}</span>
-                </div>
-              );
-            }
+          // Static read-only placement
+          if (p.type === "static") {
+            const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
+            return (
+              <div
+                key={`${p.key}-${i}`}
+                style={baseStyle}
+                className="print-field flex items-center justify-center text-gray-600 font-medium whitespace-nowrap overflow-hidden select-none pointer-events-none"
+              >
+                <span style={{ fontSize: `${fs}px` }}>{p.value}</span>
+              </div>
+            );
+          }
 
-            // Non-interactive view mode (Read-only display)
-            if (!interactive) {
-              const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
-              return (
-                <div
-                  key={`${p.key}-${i}`}
-                  style={baseStyle}
-                  className="flex items-center justify-center text-black font-medium whitespace-nowrap overflow-hidden"
-                >
-                  <span className={isIndic(val) ? "hindi" : ""} style={{ fontSize: `${fs}px` }}>
-                    {p.type === "date" ? formatDisplayDate(val) : val}
-                  </span>
-                </div>
-              );
-            }
+          // Non-interactive view mode (Read-only display)
+          if (!interactive) {
+            const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
+            return (
+              <div
+                key={`${p.key}-${i}`}
+                style={baseStyle}
+                className="print-field flex items-center text-black font-medium whitespace-nowrap overflow-hidden"
+              >
+                <span className={isIndic(val) ? "hindi" : ""} style={{ fontSize: `${fs}px` }}>
+                  {p.type === "date" ? formatDisplayDate(val) : val}
+                </span>
+              </div>
+            );
+          }
 
             // Interactive Dropdown Select
             if (p.type === "select") {
@@ -457,7 +556,7 @@ function SinglePage({
                   onChange={(e) => onChange?.(p.key, e.target.value)}
                   onFocus={() => onFocusField?.(p)}
                   style={{ ...baseStyle, fontSize: `${fs}px` }}
-                  className={`interactive-input w-full h-full bg-white/70 hover:bg-white focus:bg-white border rounded px-1 text-black font-medium transition cursor-pointer outline-none ${
+                  className={`interactive-input print-field w-full h-full bg-white/70 hover:bg-white focus:bg-white border rounded px-1 text-black font-medium transition cursor-pointer outline-none ${
                     hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
                   } focus:ring-2 focus:ring-amber-500 focus:border-amber-600`}
                   title={p.labelHi || p.label}
@@ -484,7 +583,7 @@ function SinglePage({
                   onFocus={() => onFocusField?.(p)}
                   placeholder={p.labelHi || p.label}
                   style={{ ...baseStyle, fontSize: `${fs}px` }}
-                  className={`interactive-input w-full h-full p-1.5 resize-none bg-white/70 hover:bg-white focus:bg-white border rounded text-black font-medium leading-relaxed transition outline-none ${
+                  className={`interactive-input print-field w-full h-full p-1.5 resize-none bg-white/70 hover:bg-white focus:bg-white border rounded text-black font-medium leading-relaxed transition outline-none ${
                     hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
                   } focus:ring-2 focus:ring-amber-500 focus:border-amber-600 ${isIndic(val) ? "hindi" : ""}`}
                 />
@@ -513,7 +612,7 @@ function SinglePage({
                     fontSize: `${fs}px`,
                     letterSpacing: `${(p.w / cells) * scale * 0.45}px`,
                   }}
-                  className={`interactive-input w-full h-full text-center font-mono font-bold bg-white/70 hover:bg-white focus:bg-white border rounded transition outline-none ${
+                  className={`interactive-input print-field w-full h-full text-center font-mono font-bold bg-white/70 hover:bg-white focus:bg-white border rounded transition outline-none ${
                     hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
                   } focus:ring-2 focus:ring-amber-500 focus:border-amber-600`}
                   title={p.labelHi || p.label}
@@ -651,7 +750,7 @@ function SinglePage({
                 onFocus={() => onFocusField?.(p)}
                 placeholder=""
                 style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
+                className={`interactive-input print-field px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError

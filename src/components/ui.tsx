@@ -146,7 +146,8 @@ export function Toast({ msg, onDone, kind = "success" }: { msg: string; onDone: 
   }, [onDone]);
   return (
     <div
-      className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${
+      role="status"
+      className={`no-print toast fixed bottom-5 right-5 z-[60] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${
         kind === "error" ? "bg-[#b91c1c]" : "bg-[color:var(--color-pine)]"
       }`}
     >
