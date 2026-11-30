@@ -36,17 +36,17 @@ function p(item: Partial<Placement> & {
 const INCOME_PLACEMENTS: Placement[] = [
   // --- Page 1 ---
   // 1. Service Type checkboxes (ग्रामीण / नगरीय)
-  p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 325, y: 69, w: 18, h: 18, page: 1 }),
-  p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 395, y: 69, w: 18, h: 18, page: 1 }),
+  p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 270, y: 64, w: 72, h: 22, page: 1 }),
+  p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 344, y: 64, w: 72, h: 22, page: 1 }),
 
   // 2. Applicant Name (baseline 105.4)
-  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 130, y: 88, w: 432, h: 20, page: 1, language: "hi", required: true }),
+  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 135, y: 88, w: 428, h: 20, page: 1, language: "hi", required: true }),
 
-  // 3. Father / Husband / Guardian Name (baseline 137.5)
-  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 180, y: 120, w: 382, h: 20, page: 1, language: "hi", required: true }),
+  // 3. Father / Husband / Guardian Name (baseline 134)
+  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 180, y: 117, w: 384, h: 20, page: 1, language: "hi", required: true }),
 
-  // 4. Mother Name (baseline 169.4)
-  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 135, y: 152, w: 427, h: 20, page: 1, language: "hi" }),
+  // 4. Mother Name (baseline 169)
+  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 135, y: 152, w: 429, h: 20, page: 1, language: "hi" }),
 
   // 5(क) House No & Mobile (baseline 225.8)
   p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 152, y: 208, w: 112, h: 20, page: 1, language: "en" }),

@@ -226,9 +226,10 @@ function SinglePage({
   typingLang?: "hi" | "en";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderTaskRef = useRef<any>(null);
   const [rendered, setRendered] = useState(false);
-  const [pageHeight, setPageHeight] = useState(841.89);
-  const [pageScale, setPageScale] = useState(scale);
+  const [pageHeight, setPageHeight] = useState((width / 612) * 792);
+  const [pageScale, setPageScale] = useState(scale || width / 612);
 
   useEffect(() => {
     let cancelled = false;
@@ -240,8 +241,22 @@ function SinglePage({
         const s = width / vp1.width;
         const vp = page.getViewport({ scale: s });
 
+        if (!cancelled) {
+          setPageHeight(vp.height);
+          setPageScale(s);
+        }
+
         const canvas = canvasRef.current;
         if (!canvas) return;
+
+        // Cancel previous render operation on this canvas if any
+        if (renderTaskRef.current) {
+          try {
+            renderTaskRef.current.cancel();
+          } catch {}
+          renderTaskRef.current = null;
+        }
+
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.floor(vp.width * dpr);
         canvas.height = Math.floor(vp.height * dpr);
@@ -252,91 +267,120 @@ function SinglePage({
         if (!ctx) return;
         ctx.scale(dpr, dpr);
 
-        await page.render({ canvasContext: ctx, viewport: vp } as any).promise;
+        const task = page.render({ canvasContext: ctx, viewport: vp } as any);
+        renderTaskRef.current = task;
+        await task.promise;
+        renderTaskRef.current = null;
         if (!cancelled) {
-          setPageHeight(vp.height);
-          setPageScale(s);
           setRendered(true);
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (e?.name === "RenderingCancelledException") {
+          return;
+        }
         console.error(`Page ${pageNum} render error:`, e);
       }
     })();
 
     return () => {
       cancelled = true;
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch {}
+        renderTaskRef.current = null;
+      }
     };
   }, [pdfDoc, pageNum, width]);
 
   return (
     <div
       className="print-page-sheet relative bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden"
-      style={{ width: `${width}px`, minHeight: rendered ? `${pageHeight}px` : "700px" }}
+      style={{ width: `${width}px`, minHeight: `${pageHeight}px` }}
     >
       {/* Background PDF Canvas */}
       <canvas ref={canvasRef} className="block w-full h-auto" />
 
-      {/* Interactive On-Document Form Overlay */}
-      {rendered && (
-        <div className="absolute inset-0 z-10">
-          {placements.map((p, i) => {
-            const val = values[p.key] ?? "";
-            const isCheckbox = p.type === "checkbox" || p.type === "tick";
-            const boxY = p.y;
-            const boxH = p.h;
-            const hasError = !!errors?.[p.key];
-            const isHighlighted = highlightKey === p.key;
+      {/* Interactive On-Document Form Overlay - Always active and clickable */}
+      <div className="absolute inset-0 z-10 pointer-events-auto">
+        {placements.map((p, i) => {
+          const val = values[p.key] ?? "";
+          const isCheckbox = p.type === "checkbox" || p.type === "tick";
+          const boxY = p.y;
+          const boxH = p.h;
+          const hasError = !!errors?.[p.key];
+          const isHighlighted = highlightKey === p.key;
 
-            const baseStyle: React.CSSProperties = {
-              position: "absolute",
-              left: `${p.x * pageScale}px`,
-              top: `${boxY * pageScale}px`,
-              width: `${p.w * pageScale}px`,
-              height: `${boxH * pageScale}px`,
-            };
+          const baseStyle: React.CSSProperties = {
+            position: "absolute",
+            left: `${p.x * pageScale}px`,
+            top: `${boxY * pageScale}px`,
+            width: `${p.w * pageScale}px`,
+            height: `${boxH * pageScale}px`,
+          };
 
-            // Checkbox / Tick placement
-            if (isCheckbox) {
-              const sq = Math.min(p.h, p.w, 18);
-              const checked = p.type === "checkbox" ? val === "true" : p.condition ? (values[p.condition.key] ?? "") === p.condition.equals : false;
+          // Checkbox / Tick placement
+          if (isCheckbox) {
+            const sq = Math.min(p.h, 18);
+            const checked = p.type === "checkbox" ? val === "true" : p.condition ? (values[p.condition.key] ?? "") === p.condition.equals : false;
 
-              if (!interactive) {
-                return (
-                  <div
-                    key={`${p.key}-${i}`}
-                    style={{ ...baseStyle, width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
-                    className="grid place-items-center text-emerald-700 font-bold"
-                  >
-                    {checked ? "✓" : ""}
-                  </div>
-                );
-              }
-
+            if (!interactive) {
               return (
-                <button
+                <div
                   key={`${p.key}-${i}`}
-                  type="button"
-                  tabIndex={i + 1}
-                  onClick={() => onChange?.(p.key, checked ? "false" : "true")}
-                  onFocus={() => onFocusField?.(p)}
                   style={{
                     position: "absolute",
                     left: `${p.x * pageScale}px`,
-                    top: `${(p.y + (p.h - sq) / 2) * pageScale}px`,
-                    width: `${sq * pageScale}px`,
-                    height: `${sq * pageScale}px`,
+                    top: `${p.y * pageScale}px`,
+                    width: `${p.w * pageScale}px`,
+                    height: `${p.h * pageScale}px`,
                   }}
-                  className={`interactive-input grid place-items-center rounded-xs transition cursor-pointer border-2 ${
-                    checked
-                      ? "border-emerald-700 bg-emerald-100 text-emerald-800 font-bold"
-                      : "border-amber-600/70 bg-amber-50/60 hover:bg-amber-100/70 hover:border-amber-800"
-                  } ${hasError ? "ring-2 ring-red-500 bg-red-50/50" : ""} focus:ring-2 focus:ring-amber-500 focus:outline-none`}
-                  title={`${p.labelHi || p.label} - टिक करने के लिए क्लिक करें`}
+                  className="flex items-center text-emerald-800 font-bold"
                 >
-                  {checked ? "✓" : ""}
-                </button>
+                  <span
+                    style={{ width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
+                    className="grid place-items-center text-xs font-bold"
+                  >
+                    {checked ? "✓" : ""}
+                  </span>
+                </div>
               );
             }
+
+            return (
+              <button
+                key={`${p.key}-${i}`}
+                type="button"
+                tabIndex={i + 1}
+                onClick={() => onChange?.(p.key, checked ? "false" : "true")}
+                onFocus={() => onFocusField?.(p)}
+                style={{
+                  position: "absolute",
+                  left: `${p.x * pageScale}px`,
+                  top: `${p.y * pageScale}px`,
+                  width: `${p.w * pageScale}px`,
+                  height: `${p.h * pageScale}px`,
+                }}
+                className={`interactive-input group flex items-center gap-1 rounded-sm px-0.5 transition cursor-pointer select-none ${
+                  checked
+                    ? "bg-emerald-100/50 text-emerald-900 border border-emerald-500/70"
+                    : "hover:bg-amber-100/60 text-slate-700 border border-dashed border-amber-500/60 hover:border-amber-700 bg-amber-50/40"
+                } ${hasError ? "ring-2 ring-red-500" : ""} focus:ring-2 focus:ring-amber-500 focus:outline-none`}
+                title={`${p.labelHi || p.label} - टिक करने के लिए क्लिक करें`}
+              >
+                <span
+                  style={{ width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
+                  className={`grid place-items-center rounded-xs border-2 text-xs font-bold shrink-0 transition ${
+                    checked
+                      ? "border-emerald-700 bg-emerald-600 text-white"
+                      : "border-amber-600/70 bg-white hover:border-amber-800"
+                  }`}
+                >
+                  {checked ? "✓" : ""}
+                </span>
+              </button>
+            );
+          }
 
             // Static read-only placement
             if (p.type === "static") {
@@ -479,21 +523,20 @@ function SinglePage({
                 onFocus={() => onFocusField?.(p)}
                 placeholder={p.labelHi || p.label}
                 style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input w-full h-full px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
+                className={`interactive-input px-1.5 font-medium transition outline-none text-slate-900 rounded-xs placeholder:text-slate-400 placeholder:italic placeholder:text-[11px] ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError
                     ? "border-b-2 border-red-500 bg-red-100/50"
                     : isHighlighted
                     ? "border-b-2 border-amber-600 bg-amber-100/70 shadow-xs"
-                    : "border-b-2 border-dashed border-amber-500/50 hover:border-amber-600 bg-amber-50/30 hover:bg-amber-100/50"
+                    : "border-b-2 border-dashed border-amber-500/70 hover:border-amber-700 bg-amber-100/35 hover:bg-amber-100/70"
                 } focus:border-b-2 focus:border-solid focus:border-amber-700 focus:bg-white focus:shadow-xs`}
                 title={`${p.labelHi} (${p.label}) - सीधे यहाँ क्लिक करके लिखें`}
               />
             );
           })}
         </div>
-      )}
-    </div>
-  );
-}
+      </div>
+    );
+  }
