@@ -85,7 +85,15 @@ export default function FormsPage() {
 
       {filtered.length === 0 ? (
         <div className="card">
-          <EmptyState icon={<FileText size={26} />} title="No matching forms" sub="Try a different search or category." />
+          <EmptyState
+            icon={<FileText size={26} />}
+            title={data.forms.length === 0 ? "सभी डमी फ़ॉर्म्स हटा दिए गए हैं" : "No matching forms"}
+            sub={
+              data.forms.length === 0
+                ? "पुराने 36 डमी फ़ॉर्म्स हटा दिए गए हैं। अब आपकी आवश्यकता के अनुसार वास्तविक सरकारी फ़ॉर्म्स जोड़े जाएँगे।"
+                : "Try a different search or category."
+            }
+          />
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
