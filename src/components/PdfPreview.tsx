@@ -1,52 +1,238 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import type { Placement } from "@/lib/types";
-import { displayForPlacement, isIndic, formatDisplayDate } from "@/lib/render";
+import { isIndic, formatDisplayDate } from "@/lib/render";
 
-const BASE = 595.28; // PDF page width (pt) — preview scales from this
+const BASE = 595.28; // Standard A4 page width (pt)
 
-export default function PdfPreview({
-  src,
-  placements,
-  values,
-  page = 1,
-  width = 460,
-  highlightKey,
-}: {
+export interface PdfPreviewProps {
   src: string;
   placements: Placement[];
   values: Record<string, string>;
   page?: number;
   width?: number;
   highlightKey?: string | null;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState(width / BASE);
-  const [err, setErr] = useState<string | null>(null);
-  const [height, setHeight] = useState(841.89);
+  interactive?: boolean;
+  onChange?: (key: string, value: string) => void;
+  errors?: Record<string, string>;
+  onFocusField?: (p: Placement) => void;
+  onFocusPlacement?: (p: Placement | null) => void;
+  renderAllPages?: boolean;
+  onPageCountChange?: (count: number) => void;
+}
 
+export default function PdfPreview({
+  src,
+  placements,
+  values,
+  page = 1,
+  width = 720,
+  highlightKey,
+  interactive = false,
+  onChange,
+  errors = {},
+  onFocusField,
+  onFocusPlacement,
+  renderAllPages = true,
+  onPageCountChange,
+}: PdfPreviewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(width / BASE);
+  const [numPages, setNumPages] = useState(1);
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Load PDF Document
   useEffect(() => {
     let cancelled = false;
-    let docRef: any = null;
+    setLoading(true);
+    setErr(null);
+
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         (pdfjs as any).GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
         const res = await fetch(src, { credentials: "include" });
-        if (!res.ok) throw new Error(`template ${res.status}`);
+        if (!res.ok) throw new Error(`Template load error (${res.status})`);
         const buf = await res.arrayBuffer();
         const doc = await (pdfjs as any).getDocument({ data: buf }).promise;
         if (cancelled) {
           doc.destroy();
           return;
         }
-        docRef = doc;
-        const pageNum = Math.min(page, doc.numPages);
-        const pdfPage = await doc.getPage(pageNum);
-        const vp1 = pdfPage.getViewport({ scale: 1 });
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+        onPageCountChange?.(doc.numPages);
+        setLoading(false);
+      } catch (e: any) {
+        if (!cancelled) {
+          setErr(e?.message ?? "Failed to load document template");
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [src, onPageCountChange]);
+
+  // Update scale when width changes
+  useEffect(() => {
+    setScale(width / BASE);
+  }, [width]);
+
+  const activePages = useMemo(() => {
+    if (!renderAllPages) {
+      return [Math.min(Math.max(1, page), numPages)];
+    }
+    return Array.from({ length: numPages }, (_, i) => i + 1);
+  }, [renderAllPages, page, numPages]);
+
+  // Sort placements for logical tab navigation across rows and columns
+  const sortedPlacements = useMemo(() => {
+    return [...placements].sort((a, b) => {
+      if (a.page !== b.page) return a.page - b.page;
+      const dy = a.y - b.y;
+      if (Math.abs(dy) > 12) return dy;
+      return a.x - b.x;
+    });
+  }, [placements]);
+
+  if (err) {
+    return (
+      <div className="grid h-[400px] w-full max-w-[720px] mx-auto place-items-center rounded-xl border-2 border-dashed border-red-300 bg-red-50/50 p-6 text-center text-sm">
+        <div>
+          <p className="font-bold text-red-700">Document template could not be loaded</p>
+          <p className="mt-1 text-red-600">{err}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={containerRef} className="document-container flex flex-col items-center gap-6 w-full">
+      {loading && (
+        <div className="flex items-center justify-center p-12 text-sm text-[color:var(--color-ink-mute)]">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent mr-2" />
+          Loading document layout…
+        </div>
+      )}
+
+      {pdfDoc &&
+        activePages.map((pgNum) => (
+          <SinglePage
+            key={pgNum}
+            pdfDoc={pdfDoc}
+            pageNum={pgNum}
+            width={width}
+            scale={scale}
+            placements={sortedPlacements.filter((p) => (p.page || 1) === pgNum)}
+            values={values}
+            highlightKey={highlightKey}
+            interactive={interactive}
+            onChange={onChange}
+            errors={errors}
+            onFocusField={onFocusField || onFocusPlacement}
+          />
+        ))}
+
+      {/* Print Styles */}
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: letter portrait;
+            margin: 0mm;
+          }
+          html,
+          body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .no-print,
+          aside,
+          header,
+          nav,
+          footer {
+            display: none !important;
+          }
+          .document-container {
+            gap: 0 !important;
+            width: 100% !important;
+          }
+          .print-page-sheet {
+            box-shadow: none !important;
+            border: none !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            width: 100% !important;
+          }
+          .interactive-input {
+            border: none !important;
+            background: transparent !important;
+            outline: none !important;
+            box-shadow: none !important;
+            color: #000000 !important;
+          }
+          .interactive-input::placeholder {
+            color: transparent !important;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+function SinglePage({
+  pdfDoc,
+  pageNum,
+  width,
+  scale,
+  placements,
+  values,
+  highlightKey,
+  interactive,
+  onChange,
+  errors,
+  onFocusField,
+}: {
+  pdfDoc: any;
+  pageNum: number;
+  width: number;
+  scale: number;
+  placements: Placement[];
+  values: Record<string, string>;
+  highlightKey?: string | null;
+  interactive?: boolean;
+  onChange?: (key: string, value: string) => void;
+  errors?: Record<string, string>;
+  onFocusField?: (p: Placement) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [rendered, setRendered] = useState(false);
+  const [pageHeight, setPageHeight] = useState(841.89);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const vp1 = page.getViewport({ scale: 1 });
         const s = width / vp1.width;
-        const vp = pdfPage.getViewport({ scale: s });
+        const vp = page.getViewport({ scale: s });
+
         const canvas = canvasRef.current;
         if (!canvas) return;
         const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -54,119 +240,225 @@ export default function PdfPreview({
         canvas.height = Math.floor(vp.height * dpr);
         canvas.style.width = `${vp.width}px`;
         canvas.style.height = `${vp.height}px`;
+
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         ctx.scale(dpr, dpr);
-        await pdfPage.render({ canvasContext: ctx, viewport: vp } as any).promise;
+
+        await page.render({ canvasContext: ctx, viewport: vp } as any).promise;
         if (!cancelled) {
-          setScale(s);
-          setHeight(vp.height / s); // back to pt
+          setPageHeight(vp.height);
+          setRendered(true);
         }
-      } catch (e: any) {
-        if (!cancelled) setErr(e?.message ?? "Preview failed to load");
+      } catch (e) {
+        console.error(`Page ${pageNum} render error:`, e);
       }
     })();
+
     return () => {
       cancelled = true;
-      if (docRef) docRef.destroy();
     };
-  }, [src, page, width]);
-
-  const pagePlacements = placements.filter((p) => p.page === page);
+  }, [pdfDoc, pageNum, width]);
 
   return (
-    <div className="relative" style={{ width }}>
-      {err ? (
-        <div className="grid h-[500px] place-items-center rounded-lg border border-dashed border-[color:var(--color-line)] bg-white p-6 text-center text-sm text-[color:var(--color-ink-mute)]">
-          <div>
-            <p className="font-semibold text-[color:var(--color-error)]">Preview unavailable</p>
-            <p className="mt-1">{err}</p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <canvas ref={canvasRef} className="rounded-lg shadow-md ring-1 ring-black/10" style={{ display: "block" }} />
-          {/* overlay */}
-          <div className="pointer-events-none absolute inset-0">
-            {pagePlacements.map((p, i) => {
-              const disp = displayForPlacement(p, values);
-              if (p.type === "checkbox" || p.type === "tick") {
-                const sq = Math.min(p.h, 11 * (scale / (width / BASE)) * 1);
+    <div
+      className="print-page-sheet relative bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden"
+      style={{ width: `${width}px`, minHeight: rendered ? `${pageHeight}px` : "700px" }}
+    >
+      {/* Background PDF Canvas */}
+      <canvas ref={canvasRef} className="block w-full h-auto" />
+
+      {/* Interactive On-Document Form Overlay */}
+      {rendered && (
+        <div className="absolute inset-0 z-10">
+          {placements.map((p, i) => {
+            const val = values[p.key] ?? "";
+            const isCheckbox = p.type === "checkbox" || p.type === "tick";
+            const boxY = p.y + (isCheckbox ? 0 : 14);
+            const boxH = Math.max(16, p.h - (isCheckbox ? 0 : 14));
+            const hasError = !!errors?.[p.key];
+            const isHighlighted = highlightKey === p.key;
+
+            const baseStyle: React.CSSProperties = {
+              position: "absolute",
+              left: `${p.x * scale}px`,
+              top: `${boxY * scale}px`,
+              width: `${p.w * scale}px`,
+              height: `${boxH * scale}px`,
+            };
+
+            // Checkbox / Tick placement
+            if (isCheckbox) {
+              const sq = Math.min(p.h, 16);
+              const checked = p.type === "checkbox" ? val === "true" : p.condition ? (values[p.condition.key] ?? "") === p.condition.equals : false;
+
+              if (!interactive) {
                 return (
                   <div
                     key={`${p.key}-${i}`}
-                    className={`absolute grid place-items-center ${disp.visible ? "text-[#15803d]" : ""}`}
-                    style={{ left: p.x * scale, top: p.y * scale, width: p.w * scale, height: p.h * scale, fontSize: Math.max(9, 11 * (width / BASE)) }}
+                    style={{ ...baseStyle, width: `${sq * scale}px`, height: `${sq * scale}px` }}
+                    className="grid place-items-center text-emerald-700 font-bold"
                   >
-                    {disp.visible ? "✓" : ""}
+                    {checked ? "✓" : ""}
                   </div>
                 );
               }
-              if (p.type === "comb" && disp.text) {
-                const cells = p.combCells ?? Math.max(1, Math.floor(p.w / 18));
-                const cellW = p.w / cells;
-                const fs = Math.min(p.fontSize, p.h * 0.62);
-                return (
-                  <div key={`${p.key}-${i}`} className="absolute" style={{ left: p.x * scale, top: p.y * scale, width: p.w * scale, height: p.h * scale }}>
-                    {Array.from({ length: cells }).map((_, ci) => {
-                      const ch = disp.text![ci] ?? "";
-                      if (!ch) return null;
-                      return (
-                        <span
-                          key={ci}
-                          className={`absolute leading-none text-[#222] ${isIndic(ch) ? "hindi" : ""}`}
-                          style={{
-                            left: ci * cellW * scale + (cellW * scale * 0.1),
-                            top: p.h * scale * 0.2,
-                            fontSize: fs * (width / BASE),
-                            width: cellW * scale * 0.8,
-                            textAlign: "center",
-                          }}
-                        >
-                          {ch}
-                        </span>
-                      );
-                    })}
-                  </div>
-                );
-              }
-              if (!disp.visible || !disp.text) return null;
-              const fs = Math.min(p.fontSize, p.h * 0.56) * (width / BASE);
-              const isHi = isIndic(disp.text);
-              const labelColor = p.type === "static" ? "#5a665e" : "#1d2a22";
+
+              return (
+                <button
+                  key={`${p.key}-${i}`}
+                  type="button"
+                  tabIndex={i + 1}
+                  onClick={() => onChange?.(p.key, checked ? "false" : "true")}
+                  onFocus={() => onFocusField?.(p)}
+                  style={{
+                    position: "absolute",
+                    left: `${p.x * scale}px`,
+                    top: `${(p.y + (p.h - sq) / 2) * scale}px`,
+                    width: `${sq * scale}px`,
+                    height: `${sq * scale}px`,
+                  }}
+                  className={`interactive-input grid place-items-center rounded transition cursor-pointer ${
+                    checked ? "text-emerald-700 font-bold bg-emerald-50/40" : "hover:bg-amber-100/40"
+                  } ${hasError ? "ring-2 ring-red-500 bg-red-50/50" : ""} focus:ring-2 focus:ring-amber-500 focus:outline-none`}
+                  title={p.labelHi || p.label}
+                >
+                  {checked ? "✓" : ""}
+                </button>
+              );
+            }
+
+            // Static read-only placement
+            if (p.type === "static") {
+              const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
               return (
                 <div
                   key={`${p.key}-${i}`}
-                  className="absolute overflow-hidden whitespace-nowrap rounded-[2px]"
-                  style={{
-                    left: p.x * scale,
-                    top: p.y * scale,
-                    width: p.w * scale,
-                    height: p.h * scale,
-                    color: labelColor,
-                    outline: highlightKey === p.key ? "2px solid rgba(232,118,14,0.9)" : "none",
-                    outlineOffset: "-1px",
-                  }}
+                  style={baseStyle}
+                  className="flex items-center justify-center text-gray-600 font-medium whitespace-nowrap overflow-hidden select-none pointer-events-none"
                 >
-                  <div
-                    className={isHi ? "hindi" : ""}
-                    style={{
-                      fontSize: fs,
-                      lineHeight: 1,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      height: "100%",
-                      textAlign: "center",
-                    }}
-                  >
-                    {disp.text}
-                  </div>
+                  <span style={{ fontSize: `${fs}px` }}>{p.value}</span>
                 </div>
               );
-            })}
-          </div>
-        </>
+            }
+
+            // Non-interactive view mode (Read-only display)
+            if (!interactive) {
+              const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
+              return (
+                <div
+                  key={`${p.key}-${i}`}
+                  style={baseStyle}
+                  className="flex items-center justify-center text-black font-medium whitespace-nowrap overflow-hidden"
+                >
+                  <span className={isIndic(val) ? "hindi" : ""} style={{ fontSize: `${fs}px` }}>
+                    {p.type === "date" ? formatDisplayDate(val) : val}
+                  </span>
+                </div>
+              );
+            }
+
+            // Interactive Dropdown Select
+            if (p.type === "select") {
+              const fs = Math.min(p.fontSize, boxH * 0.52) * (width / BASE);
+              return (
+                <select
+                  key={`${p.key}-${i}`}
+                  tabIndex={i + 1}
+                  value={val}
+                  onChange={(e) => onChange?.(p.key, e.target.value)}
+                  onFocus={() => onFocusField?.(p)}
+                  style={{ ...baseStyle, fontSize: `${fs}px` }}
+                  className={`interactive-input w-full h-full bg-white/70 hover:bg-white focus:bg-white border rounded px-1 text-black font-medium transition cursor-pointer outline-none ${
+                    hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
+                  } focus:ring-2 focus:ring-amber-500 focus:border-amber-600`}
+                  title={p.labelHi || p.label}
+                >
+                  <option value="">— {p.labelHi || p.label} —</option>
+                  {(p.options ?? []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label ?? o.value}
+                    </option>
+                  ))}
+                </select>
+              );
+            }
+
+            // Interactive Textarea
+            if (p.type === "textarea") {
+              const fs = Math.min(p.fontSize, 12) * (width / BASE);
+              return (
+                <textarea
+                  key={`${p.key}-${i}`}
+                  tabIndex={i + 1}
+                  value={val}
+                  onChange={(e) => onChange?.(p.key, e.target.value)}
+                  onFocus={() => onFocusField?.(p)}
+                  placeholder={p.labelHi || p.label}
+                  style={{ ...baseStyle, fontSize: `${fs}px` }}
+                  className={`interactive-input w-full h-full p-1.5 resize-none bg-white/70 hover:bg-white focus:bg-white border rounded text-black font-medium leading-relaxed transition outline-none ${
+                    hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
+                  } focus:ring-2 focus:ring-amber-500 focus:border-amber-600 ${isIndic(val) ? "hindi" : ""}`}
+                />
+              );
+            }
+
+            // Interactive Comb Field (e.g. Aadhaar 12-digit, Phone 10-digit)
+            if (p.type === "comb") {
+              const cells = p.combCells ?? Math.max(1, Math.floor(p.w / 18));
+              const fs = Math.min(p.fontSize, boxH * 0.62) * (width / BASE);
+              return (
+                <input
+                  key={`${p.key}-${i}`}
+                  type="text"
+                  tabIndex={i + 1}
+                  maxLength={cells}
+                  value={val}
+                  onChange={(e) => {
+                    const clean = p.combFormat === "alnum" ? e.target.value.replace(/[^0-9a-zA-Z]/g, "") : e.target.value.replace(/\D/g, "");
+                    onChange?.(p.key, clean.slice(0, cells));
+                  }}
+                  onFocus={() => onFocusField?.(p)}
+                  placeholder={"•".repeat(cells)}
+                  style={{
+                    ...baseStyle,
+                    fontSize: `${fs}px`,
+                    letterSpacing: `${(p.w / cells) * scale * 0.45}px`,
+                  }}
+                  className={`interactive-input w-full h-full text-center font-mono font-bold bg-white/70 hover:bg-white focus:bg-white border rounded transition outline-none ${
+                    hasError ? "border-red-500 ring-2 ring-red-400 bg-red-50/60" : "border-transparent hover:border-amber-400"
+                  } focus:ring-2 focus:ring-amber-500 focus:border-amber-600`}
+                  title={p.labelHi || p.label}
+                />
+              );
+            }
+
+            // Interactive Text / Date Field
+            const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
+            return (
+              <input
+                key={`${p.key}-${i}`}
+                type="text"
+                tabIndex={i + 1}
+                value={val}
+                onChange={(e) => onChange?.(p.key, e.target.value)}
+                onFocus={() => onFocusField?.(p)}
+                placeholder={p.labelHi || p.label}
+                style={{ ...baseStyle, fontSize: `${fs}px` }}
+                className={`interactive-input w-full h-full px-1.5 font-medium transition outline-none rounded bg-white/60 hover:bg-white focus:bg-white border ${
+                  p.align === "center" ? "text-center" : "text-left"
+                } ${isIndic(val) ? "hindi" : ""} ${
+                  hasError
+                    ? "border-red-500 ring-2 ring-red-400 bg-red-50/60"
+                    : isHighlighted
+                    ? "border-amber-500 ring-2 ring-amber-400/50 bg-amber-50/40"
+                    : "border-transparent hover:border-amber-300"
+                } focus:ring-2 focus:ring-amber-500 focus:border-amber-600 focus:shadow-sm`}
+                title={`${p.labelHi} (${p.label})`}
+              />
+            );
+          })}
+        </div>
       )}
     </div>
   );

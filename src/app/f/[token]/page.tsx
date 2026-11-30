@@ -54,6 +54,8 @@ export default function PublicFillPage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [docWidth, setDocWidth] = useState(720);
+  const [activePlacement, setActivePlacement] = useState<any>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -156,102 +158,102 @@ export default function PublicFillPage() {
         </div>
       </header>
 
-      <div className="mx-auto mt-8 grid max-w-5xl gap-8 px-4 xl:grid-cols-2">
-        {/* inputs */}
-        <div className="space-y-5">
-          {submitted ? (
-            <div className="card p-8 text-center">
-              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-green-100 text-[color:var(--color-success)]">
-                <CheckCircle2 size={28} />
+      <div className="mx-auto mt-6 max-w-4xl px-4">
+        {submitted ? (
+          <div className="card p-8 text-center max-w-md mx-auto my-12">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-green-100 text-[color:var(--color-success)]">
+              <CheckCircle2 size={28} />
+            </div>
+            <h1 className="hindi mt-4 text-xl font-bold">धन्यवाद! फ़ॉर्म जमा हो गया</h1>
+            <p className="mt-2 text-sm text-[color:var(--color-ink-mute)]">
+              Your form was saved at <b>{data.shopName}</b>. You can now visit the kiosk to print it.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center">
+            {/* Top helper instructions */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 w-full max-w-3xl rounded-xl border border-[color:var(--color-line)] bg-white px-4 py-3 shadow-xs">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[color:var(--color-pine)]">
+                  <span className="hindi normal-case font-bold">सीधे दस्तावेज़ पर भरें</span> · Direct on-document filling
+                </p>
+                <p className="hindi text-xs text-[color:var(--color-ink-mute)]">
+                  दस्तावेज़ में बने खाली खानों पर क्लिक करें और टाइप करें।
+                </p>
               </div>
-              <h1 className="hindi mt-4 text-xl font-bold">धन्यवाद! फ़ॉर्म जमा हो गया</h1>
-              <p className="mt-2 text-sm text-[color:var(--color-ink-mute)]">
-                Your form was saved at <b>{data.shopName}</b>. You can now print it there.
+              <button
+                className="btn btn-primary !py-2 !px-5 text-sm shadow-sm"
+                onClick={submit}
+                disabled={busy}
+              >
+                {busy ? "Submitting…" : (
+                  <span className="flex items-center gap-1.5">
+                    <Send size={15} />
+                    <span className="hindi">फ़ॉर्म जमा करें</span> · Submit
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Document Interactive Canvas Container */}
+            <div className="w-full flex justify-center overflow-x-auto pb-8">
+              <PdfPreview
+                src={`/api/forms/${data.formCode}/template`}
+                placements={data.fieldMap.placements}
+                values={values}
+                width={docWidth}
+                interactive={true}
+                onChange={setVal}
+                errors={errors}
+                renderAllPages={true}
+                onFocusPlacement={(p: any) => setActivePlacement(p)}
+              />
+            </div>
+
+            {/* Floating Hinglish-to-Devanagari Transliteration Suggestion */}
+            {activePlacement &&
+              activePlacement.language === "hi" &&
+              values[activePlacement.key] &&
+              !/[\u0900-\u097F]/.test(values[activePlacement.key]) &&
+              activePlacement.type !== "comb" &&
+              activePlacement.type !== "date" &&
+              activePlacement.type !== "checkbox" && (
+                <div className="no-print fixed bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/95 px-4 py-2 shadow-lg backdrop-blur">
+                  <span className="text-xs text-amber-900 font-medium">हिंदी सुझाव:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = transliterate(values[activePlacement.key]);
+                      if (t) setVal(activePlacement.key, t);
+                    }}
+                    className="flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-0.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition"
+                  >
+                    <Send size={11} />
+                    <span className="hindi">{transliterate(values[activePlacement.key])}</span>
+                  </button>
+                </div>
+              )}
+
+            {/* Bottom sticky submit bar */}
+            <div className="sticky bottom-4 z-20 w-full max-w-md mt-4">
+              <button
+                className="btn btn-primary w-full !py-3.5 text-base shadow-xl"
+                onClick={submit}
+                disabled={busy}
+              >
+                {busy ? "Submitting…" : (
+                  <span className="flex items-center justify-center gap-2">
+                    <Send size={17} />
+                    <span className="hindi">फ़ॉर्म जमा करें</span> · Submit Form
+                  </span>
+                )}
+              </button>
+              <p className="mt-2 text-center text-[11px] text-[color:var(--color-ink-mute)]">
+                One-time link · Data securely sent to {data.shopName}
               </p>
             </div>
-          ) : (
-            <>
-              <div className="card p-5">
-                <h2 className="mb-4 text-sm font-bold uppercase tracking-wide text-[color:var(--color-pine)]">
-                  <span className="hindi text-sm normal-case tracking-normal">फ़ॉर्म भरें</span> · Fill the form
-                </h2>
-                {groups.map((g) => (
-                  <div key={g.group} className="mb-5 last:mb-0">
-                    <p className="hindi mb-3 border-b border-[color:var(--color-line)] pb-1 text-sm font-bold text-[color:var(--color-ink-soft)]">{groupTitle(g.group)}</p>
-                    <div className="space-y-4">
-                      {g.fields.map((f) => {
-                        const val = values[f.key] ?? "";
-                        const wide = f.type === "textarea" || f.labelHi.length > 16;
-                        const hint =
-                          f.language === "hi" && val && !/[\u0900-\u097F]/.test(val) && f.type !== "comb" && f.type !== "date"
-                            ? transliterate(val)
-                            : null;
-                        const showHint = hint && hint !== val ? hint : null;
-                        return (
-                          <div key={f.key} className={wide ? "" : "sm:max-w-md"}>
-                            <Field label={f.label} labelHi={f.labelHi} required={f.required} error={errors[f.key]}>
-                              {f.type === "checkbox" ? (
-                                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[color:var(--color-line)] bg-white px-3 py-2.5">
-                                  <input type="checkbox" className="h-4 w-4 accent-[color:var(--color-pine)]" checked={val === "true"} onChange={(e) => setVal(f.key, e.target.checked ? "true" : "false")} />
-                                  <span className="hindi text-sm">सहमत / I confirm</span>
-                                </label>
-                              ) : f.type === "select" ? (
-                                <select className="input" value={val} onChange={(e) => setVal(f.key, e.target.value)}>
-                                  <option value="">— Select —</option>
-                                  {(f.options ?? []).map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                      {o.label ?? o.value}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : f.type === "date" ? (
-                                <input className="input font-mono" placeholder="DD/MM/YYYY" inputMode="numeric" value={val} onChange={(e) => setVal(f.key, e.target.value)} aria-invalid={!!errors[f.key]} />
-                              ) : f.type === "comb" ? (
-                                <input
-                                  className="input tracking-[0.35em]"
-                                  placeholder={"•".repeat(f.combCells ?? 10)}
-                                  maxLength={f.combCells ?? 12}
-                                  value={val}
-                                  onChange={(e) => setVal(f.key, (f.combFormat === "alnum" ? e.target.value.replace(/[^0-9a-zA-Z]/g, "") : e.target.value.replace(/[^0-9]/g, "")).slice(0, f.combCells ?? 12))}
-                                  aria-invalid={!!errors[f.key]}
-                                />
-                              ) : f.type === "textarea" ? (
-                                <textarea className="input hindi min-h-[90px]" rows={3} value={val} onChange={(e) => setVal(f.key, e.target.value)} aria-invalid={!!errors[f.key]} />
-                              ) : (
-                                <input className={`input ${f.language === "hi" ? "hindi" : ""}`} value={val} onChange={(e) => setVal(f.key, e.target.value)} aria-invalid={!!errors[f.key]} />
-                              )}
-                            </Field>
-                            {showHint && (
-                              <button onClick={() => setVal(f.key, showHint)} className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[color:var(--color-saffron-deep)] hover:underline" title="Insert Devanagari spelling">
-                                <Send size={11} />
-                                <span className="hindi">{showHint}</span>
-                                <span className="text-[color:var(--color-ink-mute)]">(Hinglish → Devanagari)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="sticky bottom-3 z-10">
-                <button className="btn btn-primary w-full !py-3.5 text-base shadow-xl" onClick={submit} disabled={busy}>
-                  {busy ? "Submitting…" : <span className="flex items-center gap-2"><Send size={17} /> <span className="hindi">फ़ॉर्म जमा करें</span> · Submit</span>}
-                </button>
-                <p className="mt-2 text-center text-[11px] text-[color:var(--color-ink-mute)]">One-time link · data encrypted on the kiosk · only {data.shopName} receives it</p>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* preview */}
-        <div className="hidden xl:block">
-          <div className="sticky top-4">
-            <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-[color:var(--color-ink-mute)]">Preview · how it will print</h2>
-            <PdfPreview src={`/api/forms/${data.formCode}/template`} placements={data.fieldMap.placements} values={values} width={470} />
           </div>
-        </div>
+        )}
       </div>
 
       {toast && <Toast msg={toast} onDone={() => setToast(null)} kind="error" />}

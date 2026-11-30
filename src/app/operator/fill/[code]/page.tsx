@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Save, Printer, MessageCircle, Sparkles, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, Printer, MessageCircle, Sparkles, ZoomIn, ZoomOut, CheckCircle2, RotateCcw } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import type { FormDetail, UIField } from "@/lib/types";
-import { groupFields, groupTitle } from "@/lib/render";
+import type { FormDetail, UIField, Placement } from "@/lib/types";
 import { transliterate } from "@/lib/transliterate";
-import { Spinner, Badge, Button, Modal, Field, Toast } from "@/components/ui";
+import { Spinner, Badge, Button, Modal, Toast } from "@/components/ui";
 import PdfPreview from "@/components/PdfPreview";
 
 function initialValues(fields: UIField[]): Record<string, string> {
@@ -50,6 +49,12 @@ export default function FillPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
 
+  // Document Zoom control
+  const [docWidth, setDocWidth] = useState(740);
+
+  // Active field tracking for keyboard and transliteration hints
+  const [activePlacement, setActivePlacement] = useState<Placement | null>(null);
+
   // whatsapp modal
   const [phone, setPhone] = useState("");
   const [days, setDays] = useState(2);
@@ -66,8 +71,6 @@ export default function FillPage() {
       })
       .catch((e) => setErr(e.message));
   }, [code]);
-
-  const groups = useMemo(() => (form ? groupFields(form.uiFields) : []), [form]);
 
   if (err)
     return (
@@ -92,10 +95,43 @@ export default function FillPage() {
     });
   }
 
+  function handleFillSample() {
+    const sample: Record<string, string> = { ...values };
+    for (const f of form!.uiFields) {
+      if (f.type === "checkbox") {
+        sample[f.key] = "true";
+      } else if (f.type === "select" && f.options && f.options.length > 0) {
+        sample[f.key] = f.options[0].value;
+      } else if (f.type === "date") {
+        sample[f.key] = "15/08/1995";
+      } else if (f.type === "comb") {
+        sample[f.key] = "123456789012".slice(0, f.combCells || 12);
+      } else if (f.language === "hi") {
+        if (f.key.toLowerCase().includes("name") || f.labelHi.includes("नाम")) sample[f.key] = "रमेश कुमार";
+        else if (f.key.toLowerCase().includes("address") || f.labelHi.includes("पता")) sample[f.key] = "मकान नं. 12, मुख्य बाजार, जयपुर";
+        else sample[f.key] = "हाँ / लागू";
+      } else {
+        if (f.key.toLowerCase().includes("mobile") || f.key.toLowerCase().includes("phone")) sample[f.key] = "9829012345";
+        else if (f.key.toLowerCase().includes("amount") || f.key.toLowerCase().includes("income")) sample[f.key] = "50,000";
+        else sample[f.key] = "Sample Value";
+      }
+    }
+    setValues(sample);
+    setToast("Sample data filled in document fields");
+  }
+
+  function handleClear() {
+    setValues(initialValues(form!.uiFields));
+    setErrors({});
+    setToast("Form cleared");
+  }
+
   /** Hinglish hint: if field is Hindi and input is Latin, suggest transliteration. */
-  function hinglishHint(f: UIField, val: string): string | null {
-    if (f.language !== "hi" || !val || /[\u0900-\u097F]/.test(val)) return null;
-    if (f.type === "comb" || f.type === "date") return null;
+  function activeHinglishHint(): string | null {
+    if (!activePlacement) return null;
+    const val = values[activePlacement.key] ?? "";
+    if (activePlacement.language !== "hi" || !val || /[\u0900-\u097F]/.test(val)) return null;
+    if (activePlacement.type === "comb" || activePlacement.type === "date" || activePlacement.type === "checkbox") return null;
     const t = transliterate(val);
     if (t !== val) return t;
     return null;
@@ -105,7 +141,7 @@ export default function FillPage() {
     const errs = validate(form!.uiFields, values);
     setErrors(errs);
     if (Object.keys(errs).length) {
-      setToast("Some fields need attention");
+      setToast("Please fill all required highlighted fields");
       return null;
     }
     try {
@@ -165,149 +201,136 @@ export default function FillPage() {
     }
   }
 
+  const hint = activeHinglishHint();
+
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-5xl space-y-4 pb-12">
+      {/* Top sticky action toolbar (Hidden when printing) */}
+      <div className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/95 p-3.5 shadow-sm backdrop-blur">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.push("/operator/forms")} className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)]">
-            <ArrowLeft size={17} />
+          <button
+            onClick={() => router.push("/operator/forms")}
+            className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition"
+            title="Back to Form Library"
+          >
+            <ArrowLeft size={16} />
           </button>
           <div>
             <div className="flex items-center gap-2">
               <span className="badge badge-saffron font-mono">{form.code}</span>
               <Badge tone="pine">{form.categoryHi}</Badge>
+              {savedId && <Badge tone="pine">Saved</Badge>}
             </div>
-            <h1 className="hindi mt-1 text-xl font-bold leading-tight">{form.titleHi}</h1>
-            <p className="text-sm text-[color:var(--color-ink-mute)]">{form.title}</p>
+            <h1 className="hindi text-base font-bold leading-tight">{form.titleHi}</h1>
           </div>
         </div>
-        <div className="flex gap-2">
+
+        {/* Toolbar Controls */}
+        <div className="flex flex-wrap items-center gap-2">
           {form.code === "2-b" && (
             <a
               href="/operator/income-certificate"
-              className="btn btn-primary !bg-emerald-700 hover:!bg-emerald-800 text-white text-xs"
+              className="btn btn-soft !py-1.5 !px-2.5 text-xs text-amber-800 border-amber-300 bg-amber-50"
             >
-              📄 आधिकारिक प्रारूप (Official Form)
+              📄 2-Page Official Layout
             </a>
           )}
-          <Button variant="ghost" onClick={() => setShareOpen(true)}>
-            <MessageCircle size={15} /> WhatsApp link
+
+          {/* Zoom controls */}
+          <div className="hidden sm:flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-1 py-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setDocWidth((w) => Math.max(540, w - 60))}
+              className="p-1 hover:text-black text-gray-500 rounded"
+              title="Zoom out"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <span className="px-1 font-mono text-[11px] text-gray-600">{Math.round((docWidth / 595.28) * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setDocWidth((w) => Math.min(920, w + 60))}
+              className="p-1 hover:text-black text-gray-500 rounded"
+              title="Zoom in"
+            >
+              <ZoomIn size={14} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleFillSample}
+            className="btn btn-soft !py-1.5 !px-2.5 text-xs"
+            title="Fill sample values into document"
+          >
+            <CheckCircle2 size={13} className="text-amber-600" /> Sample
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClear}
+            className="btn btn-soft !py-1.5 !px-2 text-xs text-gray-600"
+            title="Clear all fields"
+          >
+            <RotateCcw size={13} />
+          </button>
+
+          <Button variant="ghost" onClick={() => setShareOpen(true)} className="!py-1.5 !px-3 text-xs">
+            <MessageCircle size={14} /> WhatsApp
           </Button>
-          <Button variant="pine" onClick={() => saveAndPrint(false)} disabled={busy}>
-            <Save size={15} /> Save
+
+          <Button variant="pine" onClick={() => saveAndPrint(false)} disabled={busy} className="!py-1.5 !px-3.5 text-xs">
+            <Save size={14} /> Save
           </Button>
-          <Button onClick={() => saveAndPrint(true)} disabled={busy}>
-            <Printer size={15} /> Save & Print
+
+          <Button onClick={() => saveAndPrint(true)} disabled={busy} className="!py-1.5 !px-4 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs">
+            <Printer size={14} /> Save & Print PDF
+          </Button>
+
+          <Button onClick={() => window.print()} className="!py-1.5 !px-3.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">
+            <Printer size={14} /> Print
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_480px]">
-        {/* form */}
-        <div className="space-y-5">
-          {groups.map((g) => (
-            <section key={g.group} className="card p-5">
-              <h2 className="mb-4 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-[color:var(--color-pine)]">
-                <span className="hindi text-sm normal-case tracking-normal">{groupTitle(g.group)}</span>
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {g.fields.map((f) => {
-                  const val = values[f.key] ?? "";
-                  const isWide = f.type === "textarea" || f.labelHi.length > 14;
-                  const hint = hinglishHint(f, val);
-                  return (
-                    <div key={f.key} className={isWide ? "sm:col-span-2" : ""}>
-                      <Field label={f.label} labelHi={f.labelHi} required={f.required} error={errors[f.key]}>
-                        {f.type === "checkbox" ? (
-                          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[color:var(--color-line)] bg-white px-3 py-2.5">
-                            <input
-                              type="checkbox"
-                              checked={val === "true"}
-                              onChange={(e) => setVal(f.key, e.target.checked ? "true" : "false")}
-                              className="h-4 w-4 accent-[color:var(--color-pine)]"
-                            />
-                            <span className="hindi text-sm">सहमत / I confirm</span>
-                          </label>
-                        ) : f.type === "select" ? (
-                          <select className="input" value={val} onChange={(e) => setVal(f.key, e.target.value)}>
-                            <option value="">— Select —</option>
-                            {(f.options ?? []).map((o) => (
-                              <option key={o.value} value={o.value}>
-                                {o.label ?? o.value}
-                              </option>
-                            ))}
-                          </select>
-                        ) : f.type === "date" ? (
-                          <input
-                            className="input font-mono"
-                            placeholder="DD/MM/YYYY"
-                            inputMode="numeric"
-                            value={val}
-                            onChange={(e) => setVal(f.key, e.target.value)}
-                            aria-invalid={!!errors[f.key]}
-                          />
-                        ) : f.type === "comb" ? (
-                          <input
-                            className="input tracking-[0.35em]"
-                            placeholder={"•".repeat(f.combCells ?? 10)}
-                            maxLength={f.combCells ?? 12}
-                            value={val}
-                            onChange={(e) =>
-                              setVal(f.key, (f.combFormat === "alnum" ? e.target.value.replace(/[^0-9a-zA-Z]/g, "") : e.target.value.replace(/[^0-9]/g, "")).slice(0, f.combCells ?? 12))
-                            }
-                            aria-invalid={!!errors[f.key]}
-                          />
-                        ) : f.type === "textarea" ? (
-                          <textarea className="input min-h-[90px] hindi" rows={3} value={val} onChange={(e) => setVal(f.key, e.target.value)} aria-invalid={!!errors[f.key]} />
-                        ) : (
-                          <input
-                            className={`input ${f.language === "hi" ? "hindi" : ""}`}
-                            value={val}
-                            onChange={(e) => setVal(f.key, e.target.value)}
-                            aria-invalid={!!errors[f.key]}
-                          />
-                        )}
-                      </Field>
-                      {hint && (
-                        <button
-                          onClick={() => setVal(f.key, hint)}
-                          className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[color:var(--color-saffron-deep)] hover:underline"
-                          title="Insert the Devanagari spelling"
-                        >
-                          <Sparkles size={12} />
-                          <span className="hindi">{hint}</span>
-                          <span className="text-[color:var(--color-ink-mute)]">(Hinglish → Devanagari)</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-
-          <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="text-sm text-[color:var(--color-ink-soft)]">
-              <span className="hindi">डेटा आपके पास एन्क्रिप्टेड रहता है।</span> Data stays encrypted on this kiosk.
-            </div>
-            <div className="flex gap-2">
-              <Button variant="pine" disabled={busy} onClick={() => saveAndPrint(false)}>
-                <Save size={15} /> Save
-              </Button>
-              <Button disabled={busy} onClick={() => saveAndPrint(true)}>
-                <Printer size={15} /> Save & Print PDF
-              </Button>
-            </div>
-          </div>
+      {/* Direct Interactive Document Form (Centered, single document view) */}
+      <div className="flex flex-col items-center">
+        {/* Helper info banner */}
+        <div className="no-print mb-3 text-center text-xs text-[color:var(--color-ink-mute)]">
+          <span className="font-semibold text-emerald-800">Direct Click-to-Fill:</span> दस्तावेज़ पर सीधे किसी भी फ़ील्ड पर क्लिक करें और टाइप करें। (Tab से अगले फ़ील्ड पर जाएं)
         </div>
 
-        {/* preview */}
-        <div className="xl:sticky xl:top-6 xl:self-start">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-[color:var(--color-ink-mute)]">Live preview · what prints</h2>
-            {savedId && <Badge tone="pine">saved</Badge>}
+        {/* Transliteration Hint Floating Bar */}
+        {hint && activePlacement && (
+          <div className="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow-xl border border-amber-300 ring-2 ring-amber-400/30 text-xs animate-bounce">
+            <Sparkles size={14} className="text-amber-600 shrink-0" />
+            <span className="text-gray-600 font-medium">{activePlacement.labelHi}:</span>
+            <button
+              type="button"
+              onClick={() => {
+                setVal(activePlacement.key, hint);
+              }}
+              className="hindi font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded transition"
+            >
+              {hint}
+            </button>
+            <span className="text-[11px] text-gray-500">(Click to convert Hinglish → Hindi)</span>
           </div>
-          <PdfPreview src={`/api/forms/${form.code}/template`} placements={form.fieldMap.placements} values={values} />
+        )}
+
+        {/* The Document with Interactive On-Page Inputs */}
+        <div className="w-full flex justify-center overflow-x-auto p-2 sm:p-4">
+          <PdfPreview
+            src={`/api/forms/${form.code}/template`}
+            placements={form.fieldMap.placements}
+            values={values}
+            width={docWidth}
+            interactive={true}
+            onChange={(key, val) => setVal(key, val)}
+            errors={errors}
+            onFocusField={(p) => setActivePlacement(p)}
+            renderAllPages={true}
+          />
         </div>
       </div>
 
@@ -336,11 +359,18 @@ export default function FillPage() {
             <p className="text-sm text-[color:var(--color-ink-soft)]">
               The customer fills the form from home; it lands in your <b>Saved forms</b>. The link works once.
             </p>
-            <Field label="Customer phone" labelHi="ग्राहक फ़ोन" required hint="10-digit Indian number">
-              <input className="input font-mono" placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} />
-            </Field>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-gray-700">Customer phone / ग्राहक फ़ोन</label>
+              <input
+                className="input font-mono"
+                placeholder="98765 43210"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Valid for">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-gray-700">Valid for / वैधता</label>
                 <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                   <option value={1}>1 day</option>
                   <option value={2}>2 days</option>
@@ -348,24 +378,20 @@ export default function FillPage() {
                   <option value={7}>7 days</option>
                   <option value={30}>30 days</option>
                 </select>
-              </Field>
-              <Field label="Customer name (optional)">
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-gray-700">Customer name (optional)</label>
                 <input className="input hindi" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="ग्राहक का नाम" />
-              </Field>
+              </div>
             </div>
             {shareErr && (
-              <p className="flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[color:var(--color-error)]">
-                <AlertCircle size={14} /> {shareErr}
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[color:var(--color-error)]">
+                {shareErr}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setShareOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={createShareLink} disabled={busy || phone.length < 10}>
-                <MessageCircle size={15} /> Create link
-              </Button>
-            </div>
+            <Button className="w-full" disabled={busy || phone.length !== 10} onClick={createShareLink}>
+              Generate link
+            </Button>
           </div>
         )}
       </Modal>
