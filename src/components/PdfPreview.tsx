@@ -184,13 +184,26 @@ export default function PdfPreview({
           }
           .interactive-input {
             border: none !important;
+            border-bottom: none !important;
             background: transparent !important;
             outline: none !important;
             box-shadow: none !important;
             color: #000000 !important;
           }
+          .interactive-input span {
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #000000 !important;
+          }
           .interactive-input::placeholder {
             color: transparent !important;
+            opacity: 0 !important;
+            display: none !important;
+          }
+          button.interactive-input {
+            border: none !important;
+            background: transparent !important;
           }
         }
       `}</style>
@@ -521,9 +534,9 @@ function SinglePage({
                 onChange={handleInputChange}
                 onBlur={handleInputBlur}
                 onFocus={() => onFocusField?.(p)}
-                placeholder={p.labelHi || p.label}
+                placeholder=""
                 style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input px-1.5 font-medium transition outline-none text-slate-900 rounded-xs placeholder:text-slate-400 placeholder:italic placeholder:text-[11px] ${
+                className={`interactive-input px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError

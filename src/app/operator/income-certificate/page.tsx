@@ -39,35 +39,35 @@ const INCOME_PLACEMENTS: Placement[] = [
   p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 270, y: 64, w: 72, h: 22, page: 1 }),
   p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 344, y: 64, w: 72, h: 22, page: 1 }),
 
-  // 2. Applicant Name (baseline 105.4)
-  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 135, y: 88, w: 428, h: 20, page: 1, language: "hi", required: true }),
+  // 2. Applicant Name (label ends at 140.0, dots start at 146.2, input at 152)
+  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 152, y: 88, w: 412, h: 20, page: 1, language: "hi", required: true }),
 
-  // 3. Father / Husband / Guardian Name (baseline 134)
-  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 180, y: 117, w: 384, h: 20, page: 1, language: "hi", required: true }),
+  // 3. Father / Husband / Guardian Name (label ends at 193.7, dots start at 200.2, input at 208)
+  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 208, y: 117, w: 356, h: 20, page: 1, language: "hi", required: true }),
 
-  // 4. Mother Name (baseline 169)
-  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 135, y: 152, w: 429, h: 20, page: 1, language: "hi" }),
+  // 4. Mother Name (label ends at 140.0, dots start at 146.5, input at 152)
+  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 152, y: 152, w: 412, h: 20, page: 1, language: "hi" }),
 
-  // 5(क) House No & Mobile (baseline 225.8)
-  p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 152, y: 208, w: 112, h: 20, page: 1, language: "en" }),
+  // 5(क) House No & Mobile
+  p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 148, y: 208, w: 120, h: 20, page: 1, language: "en" }),
   p({ key: "mobile_no", type: "text", label: "Mobile No.", labelHi: "मोबाईल नम्बर", x: 355, y: 208, w: 207, h: 20, page: 1, language: "en" }),
 
-  // 5(ख) Mohalla / Post (baseline 255.8)
-  p({ key: "mohalla_post", type: "text", label: "Mohalla / Post", labelHi: "मौहल्ला/पोस्ट", x: 158, y: 238, w: 404, h: 20, page: 1, language: "hi" }),
+  // 5(ख) Mohalla / Post (label ends at 142.6, input at 156)
+  p({ key: "mohalla_post", type: "text", label: "Mohalla / Post", labelHi: "मौहल्ला/पोस्ट", x: 156, y: 238, w: 406, h: 20, page: 1, language: "hi" }),
 
-  // 5(ग) District & 5(घ) Tehsil (baseline 286.1)
-  p({ key: "janpad", type: "text", label: "District / Janpad", labelHi: "जनपद", x: 118, y: 269, w: 176, h: 20, page: 1, language: "hi" }),
-  p({ key: "tehsil", type: "text", label: "Tehsil", labelHi: "तहसील", x: 366, y: 269, w: 196, h: 20, page: 1, language: "hi" }),
+  // 5(ग) District & 5(घ) Tehsil
+  p({ key: "janpad", type: "text", label: "District / Janpad", labelHi: "जनपद", x: 122, y: 269, w: 185, h: 20, page: 1, language: "hi" }),
+  p({ key: "tehsil", type: "text", label: "Tehsil", labelHi: "तहसील", x: 378, y: 269, w: 184, h: 20, page: 1, language: "hi" }),
 
-  // 5(ङ) Village Name (baseline 314.2)
+  // 5(ङ) Village Name (label ends at 180.4, input at 196)
   p({ key: "village_name", type: "text", label: "Village Name (Hindi)", labelHi: "ग्राम का नाम (हिंदी में)", x: 196, y: 297, w: 366, h: 20, page: 1, language: "hi" }),
 
-  // 6. Permanent Address (Line 1 & Line 2) (baseline 342.5 & 363.4)
-  p({ key: "permanent_address_1", type: "text", label: "Permanent Address (Line 1)", labelHi: "स्थाई पता (पंक्ति 1)", x: 126, y: 325, w: 436, h: 20, page: 1, language: "hi" }),
-  p({ key: "permanent_address_2", type: "text", label: "Permanent Address (Line 2)", labelHi: "स्थाई पता (पंक्ति 2)", x: 85, y: 346, w: 477, h: 20, page: 1, language: "hi" }),
+  // 6. Permanent Address (Line 1 & Line 2)
+  p({ key: "permanent_address_1", type: "text", label: "Permanent Address (Line 1)", labelHi: "स्थाई पता (पंक्ति 1)", x: 138, y: 325, w: 424, h: 20, page: 1, language: "hi" }),
+  p({ key: "permanent_address_2", type: "text", label: "Permanent Address (Line 2)", labelHi: "स्थाई पता (पंक्ति 2)", x: 88, y: 346, w: 474, h: 20, page: 1, language: "hi" }),
 
-  // 7. Occupation (baseline 393.8)
-  p({ key: "occupation", type: "text", label: "Occupation", labelHi: "व्यवसाय", x: 128, y: 376, w: 434, h: 20, page: 1, language: "hi" }),
+  // 7. Occupation (label ends at 118.1, input at 130)
+  p({ key: "occupation", type: "text", label: "Occupation", labelHi: "व्यवसाय", x: 130, y: 376, w: 432, h: 20, page: 1, language: "hi" }),
 
   // 8. Family Members Table (5 rows x 3 input columns)
   // Row 1 (top 477, h 25.5)
@@ -97,18 +97,18 @@ const INCOME_PLACEMENTS: Placement[] = [
 
   // 9. Categories
   p({ key: "unskilled_income", type: "text", label: "Unskilled Labour Income", labelHi: "9.1 अकुशल भूमिहीन मजदूर आय रु.", x: 315, y: 649, w: 247, h: 20, page: 1, language: "en" }),
-  p({ key: "skilled_income", type: "text", label: "Skilled Labour Income", labelHi: "9.2 कुशल मजदूर आय रु.", x: 290, y: 678, w: 272, h: 20, page: 1, language: "en" }),
+  p({ key: "skilled_income", type: "text", label: "Skilled Labour Income", labelHi: "9.2 कुशल मजदूर आय रु.", x: 295, y: 678, w: 267, h: 20, page: 1, language: "en" }),
   p({ key: "agri_village", type: "text", label: "Agri Village", labelHi: "9.3 ग्राम", x: 212, y: 706, w: 82, h: 20, page: 1, language: "hi" }),
-  p({ key: "agri_area", type: "text", label: "Agri Area (Hectares)", labelHi: "क्षेत्रफल (हे०)", x: 368, y: 706, w: 85, h: 20, page: 1, language: "en" }),
+  p({ key: "agri_area", type: "text", label: "Agri Area (Hectares)", labelHi: "क्षेत्रफल (हे०)", x: 372, y: 706, w: 80, h: 20, page: 1, language: "en" }),
   p({ key: "agri_income", type: "text", label: "Agri Income", labelHi: "आय रु.", x: 504, y: 706, w: 62, h: 20, page: 1, language: "en" }),
 
   // --- Page 2 ---
-  p({ key: "pension_income", type: "text", label: "Pension Income", labelHi: "9.4 पेंशन से आय रु.", x: 188, y: 38, w: 195, h: 20, page: 2, language: "en" }),
-  p({ key: "service_income", type: "text", label: "Service Income", labelHi: "9.5 सेवायोजन से आय रु.", x: 378, y: 67, w: 184, h: 20, page: 2, language: "en" }),
-  p({ key: "business_income", type: "text", label: "Business Income", labelHi: "9.6 निजी व्यवसाय से आय रु.", x: 305, y: 115, w: 257, h: 20, page: 2, language: "en" }),
-  p({ key: "other_income", type: "text", label: "Other Sources Income", labelHi: "9.7 अन्य स्रोतों से आय रु.", x: 202, y: 144, w: 180, h: 20, page: 2, language: "en" }),
-  p({ key: "total_income", type: "text", label: "Total Annual Family Income", labelHi: "10. परिवार की कुल वार्षिक आय रु.", x: 238, y: 172, w: 200, h: 20, page: 2, language: "en" }),
-  p({ key: "purpose", type: "text", label: "Purpose of Certificate", labelHi: "11. प्रमाण पत्र बनवाने का कारण", x: 222, y: 200, w: 340, h: 20, page: 2, language: "hi" }),
+  p({ key: "pension_income", type: "text", label: "Pension Income", labelHi: "9.4 पेंशन से आय रु.", x: 158, y: 38, w: 220, h: 20, page: 2, language: "en" }),
+  p({ key: "service_income", type: "text", label: "Service Income", labelHi: "9.5 सेवायोजन से आय रु.", x: 358, y: 67, w: 204, h: 20, page: 2, language: "en" }),
+  p({ key: "business_income", type: "text", label: "Business Income", labelHi: "9.6 निजी व्यवसाय से आय रु.", x: 335, y: 115, w: 227, h: 20, page: 2, language: "en" }),
+  p({ key: "other_income", type: "text", label: "Other Sources Income", labelHi: "9.7 अन्य स्रोतों से आय रु.", x: 172, y: 144, w: 208, h: 20, page: 2, language: "en" }),
+  p({ key: "total_income", type: "text", label: "Total Annual Family Income", labelHi: "10. परिवार की कुल वार्षिक आय रु.", x: 228, y: 172, w: 212, h: 20, page: 2, language: "en" }),
+  p({ key: "purpose", type: "text", label: "Purpose of Certificate", labelHi: "11. प्रमाण पत्र बनवाने का कारण", x: 208, y: 200, w: 354, h: 20, page: 2, language: "hi" }),
 ];
 
 export default function AayPramanPatraPage() {
