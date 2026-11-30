@@ -189,6 +189,62 @@ const DICTIONARY: Record<string, string> = {
   khetihar: "खेतिहर",
   ru: "रु.",
   rs: "रु.",
+  tofik: "तौफ़ीक",
+  tofique: "तौफ़ीक",
+  taufeeq: "तौफ़ीक",
+  toufik: "तौफ़ीक",
+  toufeeq: "तौफ़ीक",
+  husan: "हुसैन",
+  husain: "हुसैन",
+  hussain: "हुसैन",
+  hasan: "हसन",
+  ahsan: "अहसान",
+  ehsan: "एहसान",
+  khan: "खान",
+  ali: "अली",
+  mohammad: "मोहम्मद",
+  ahmed: "अहमद",
+  ansari: "अंसारी",
+  verma: "वर्मा",
+  jat: "जाट",
+  jatav: "जाटव",
+  mina: "मीणा",
+  gurjar: "गुर्जर",
+  gujjar: "गुर्जर",
+  rajput: "राजपूत",
+  yadav: "यादव",
+  gupta: "गुप्ता",
+  agarwal: "अग्रवाल",
+  jain: "जैन",
+  brahmin: "ब्राह्मण",
+  sc: "अनुसूचित जाति",
+  st: "अनुसूचित जनजाति",
+  obc: "अन्य पिछड़ा वर्ग",
+  gen: "सामान्य",
+  general: "सामान्य",
+  hindu: "हिन्दू",
+  muslim: "मुस्लिम",
+  sikh: "सिख",
+  isai: "ईसाई",
+  bhamashah: "भामाशाह",
+  aadhaar: "आधार",
+  adhar: "आधार",
+  rashan: "राशन",
+  ration: "राशन",
+  gawah: "गवाह",
+  shapath: "शपथ",
+  jaati: "जाति",
+  jati: "जाति",
+  upjati: "उपजाति",
+  subcaste: "उपजाति",
+  caste: "जाति",
+  vivahit: "विवाहित",
+  avivahit: "अविवाहित",
+  married: "विवाहित",
+  unmarried: "अविवाहित",
+  yes: "हाँ",
+  haan: "हाँ",
+  nahin: "नहीं",
 };
 
 const FALLBACK_CONS: Array<[string, string]> = [
@@ -210,6 +266,7 @@ const FALLBACK_CONS: Array<[string, string]> = [
   ["g", "ग"],
   ["b", "ब"],
   ["p", "प"],
+  ["f", "फ़"],
   ["m", "म"],
   ["t", "त"],
   ["d", "द"],
@@ -219,6 +276,9 @@ const FALLBACK_CONS: Array<[string, string]> = [
   ["s", "स"],
   ["z", "ज़"],
   ["j", "ज"],
+  ["q", "क़"],
+  ["c", "क"],
+  ["x", "क्स"],
   ["y", "य"],
   ["v", "व"],
   ["w", "व"],
@@ -227,7 +287,7 @@ const FALLBACK_CONS: Array<[string, string]> = [
 
 function matraFor(rest: string): string {
   if (rest.startsWith("aa") || rest.startsWith("a")) return "ा";
-  if (rest.startsWith("ii")) return "ी";
+  if (rest.startsWith("ii") || rest.startsWith("ee")) return "ी";
   if (rest.startsWith("i")) return "ि";
   if (rest.startsWith("oo") || rest.startsWith("uu")) return "ू";
   if (rest.startsWith("u")) return "ु";
@@ -240,9 +300,23 @@ function matraFor(rest: string): string {
 
 function consumeVowel(s: string, i: number): number {
   const rest = s.slice(i);
-  if (rest.startsWith("aa") || rest.startsWith("ii") || rest.startsWith("oo") || rest.startsWith("uu")) return 2;
+  if (rest.startsWith("aa") || rest.startsWith("ii") || rest.startsWith("oo") || rest.startsWith("uu") || rest.startsWith("ee")) return 2;
   if (rest.startsWith("ae") || rest.startsWith("ai") || rest.startsWith("au")) return 2;
   return 1;
+}
+
+function independentVowelFor(rest: string): [string, number] {
+  if (rest.startsWith("aa")) return ["आ", 2];
+  if (rest.startsWith("a")) return ["अ", 1];
+  if (rest.startsWith("ii") || rest.startsWith("ee")) return ["ई", 2];
+  if (rest.startsWith("i")) return ["इ", 1];
+  if (rest.startsWith("oo") || rest.startsWith("uu")) return ["ऊ", 2];
+  if (rest.startsWith("u")) return ["उ", 1];
+  if (rest.startsWith("ae") || rest.startsWith("ai")) return ["ऐ", 2];
+  if (rest.startsWith("e")) return ["ए", 1];
+  if (rest.startsWith("au")) return ["औ", 2];
+  if (rest.startsWith("o")) return ["ओ", 1];
+  return ["", 0];
 }
 
 function fallbackTransliterate(word: string): string {
@@ -250,18 +324,14 @@ function fallbackTransliterate(word: string): string {
   let i = 0;
   let out = "";
   while (i < s.length) {
-    if (i === 0) {
-      if (s.startsWith("aa", 0)) { out += "आ"; i += 2; continue; }
-      if (s.startsWith("a", 0)) { out += "अ"; i += 1; continue; }
-      if (s.startsWith("ii", 0)) { out += "ई"; i += 2; continue; }
-      if (s.startsWith("i", 0)) { out += "इ"; i += 1; continue; }
-      if (s.startsWith("oo", 0)) { out += "ऊ"; i += 2; continue; }
-      if (s.startsWith("u", 0)) { out += "उ"; i += 1; continue; }
-      if (s.startsWith("ae", 0) || s.startsWith("ai", 0)) { out += "ऐ"; i += 2; continue; }
-      if (s.startsWith("e", 0)) { out += "ए"; i += 1; continue; }
-      if (s.startsWith("au", 0)) { out += "औ"; i += 2; continue; }
-      if (s.startsWith("o", 0)) { out += "ओ"; i += 1; continue; }
+    // If at the start or after another vowel, use independent vowel (never combining matra)
+    const [iv, ivLen] = independentVowelFor(s.slice(i));
+    if (iv) {
+      out += iv;
+      i += ivLen;
+      continue;
     }
+
     const remaining = s.slice(i);
     let matched = false;
     for (const [pat, val] of FALLBACK_CONS) {
@@ -278,12 +348,7 @@ function fallbackTransliterate(word: string): string {
       }
     }
     if (matched) continue;
-    if ("aeiou".includes(s[i])) {
-      const m = matraFor(s.slice(i));
-      out += m === "" ? "अ" : m;
-      i += 1;
-      continue;
-    }
+
     out += s[i];
     i += 1;
   }

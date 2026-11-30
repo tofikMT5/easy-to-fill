@@ -64,23 +64,43 @@ export default function FormsPage() {
         </select>
       </div>
 
-      {/* Featured Banner for Official Income Certificate Form */}
-      <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-600 text-white font-bold text-sm">
-            1-a
+      {/* Featured Banners for Real Official Forms */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 flex flex-col justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-600 text-white font-bold text-sm">
+              1-a
+            </div>
+            <div>
+              <h2 className="font-bold text-amber-950 text-sm">आय प्रमाण-पत्र (Aay Praman Patra)</h2>
+              <p className="text-xs text-amber-800">मूल आधिकारिक 2-पेज प्रारूप पर आधारित वेब फ़ॉर्म</p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-bold text-amber-950 text-sm">आय प्रमाण-पत्र हेतु आवेदन-पत्र (Aay Praman Patra)</h2>
-            <p className="text-xs text-amber-800">मूल आधिकारिक 2-पेज प्रारूप पर आधारित वेब फ़ॉर्म (Print-ready with exact Hindi typography)</p>
-          </div>
+          <a
+            href="/operator/income-certificate"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition shrink-0"
+          >
+            फ़ॉर्म भरें व प्रिंट करें <ChevronRight size={14} />
+          </a>
         </div>
-        <a
-          href="/operator/income-certificate"
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition shrink-0"
-        >
-          फ़ॉर्म भरें व प्रिंट करें <ChevronRight size={14} />
-        </a>
+
+        <div className="rounded-xl border border-pine-300 bg-emerald-50/70 p-4 flex flex-col justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-700 text-white font-bold text-sm">
+              2-a
+            </div>
+            <div>
+              <h2 className="font-bold text-emerald-950 text-sm">जाति प्रमाण-पत्र (Jaati Praman Patra - SC/ST)</h2>
+              <p className="text-xs text-emerald-800">मूल आधिकारिक 3-पेज प्रारूप (पटवारी रिपोर्ट + गवाह + शपथ पत्र)</p>
+            </div>
+          </div>
+          <a
+            href="/operator/caste-certificate"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition shrink-0"
+          >
+            फ़ॉर्म भरें व प्रिंट करें <ChevronRight size={14} />
+          </a>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -98,7 +118,12 @@ export default function FormsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((f) => {
-            const formUrl = f.code === "1-a" || f.code === "2-b" ? "/operator/income-certificate" : `/operator/fill/${f.code}`;
+            const formUrl =
+              f.code === "1-a"
+                ? "/operator/income-certificate"
+                : f.code === "2-a"
+                ? "/operator/caste-certificate"
+                : `/operator/fill/${f.code}`;
             return (
               <a key={f.code} href={formUrl} className="card group flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
               <div className="flex items-start justify-between gap-2">

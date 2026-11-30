@@ -244,6 +244,27 @@ function SinglePage({
   const [pageHeight, setPageHeight] = useState((width / 612) * 792);
   const [pageScale, setPageScale] = useState(scale || width / 612);
 
+  // Floating Transliteration Suggestion Box
+  const [suggestionBox, setSuggestionBox] = useState<{
+    key: string;
+    word: string;
+    suggestions: string[];
+    selectedIndex: number;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const applySuggestion = (fieldKey: string, currentVal: string, word: string, replacement: string) => {
+    const lastIndex = currentVal.lastIndexOf(word);
+    if (lastIndex !== -1) {
+      const newVal = currentVal.slice(0, lastIndex) + replacement + " ";
+      onChange?.(fieldKey, newVal);
+    } else {
+      onChange?.(fieldKey, currentVal + " " + replacement);
+    }
+    setSuggestionBox(null);
+  };
+
   useEffect(() => {
     let cancelled = false;
 
@@ -510,19 +531,112 @@ function SinglePage({
               p.key.includes("no");
             const canTransliterate = typingLang === "hi" && !isNumeric;
 
-            const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-              let v = e.target.value;
-              if (canTransliterate && v.endsWith(" ")) {
-                v = transliterate(v);
+            const handleInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+              const v = e.target.value;
+
+              if (canTransliterate) {
+                // If user pressed Space at the end
+                if (v.endsWith(" ")) {
+                  if (suggestionBox && suggestionBox.key === p.key && suggestionBox.suggestions.length > 0) {
+                    const chosen = suggestionBox.suggestions[suggestionBox.selectedIndex] || suggestionBox.suggestions[0];
+                    const trimmed = v.trimEnd();
+                    const lastWord = trimmed.match(/([a-zA-Z]+)$/);
+                    if (lastWord) {
+                      const replaced = trimmed.slice(0, lastWord.index) + chosen + " ";
+                      onChange?.(p.key, replaced);
+                      setSuggestionBox(null);
+                      return;
+                    }
+                  }
+                  onChange?.(p.key, transliterate(v));
+                  setSuggestionBox(null);
+                  return;
+                }
+
+                // If currently typing English letters, show suggestion dropdown
+                const match = v.match(/([a-zA-Z]+)$/);
+                if (match) {
+                  const currentWord = match[1];
+                  onChange?.(p.key, v);
+                  try {
+                    const res = await fetch(`/api/transliterate?text=${encodeURIComponent(currentWord)}`);
+                    if (res.ok) {
+                      const data = await res.json();
+                      if (data.suggestions && data.suggestions.length > 0) {
+                        setSuggestionBox({
+                          key: p.key,
+                          word: currentWord,
+                          suggestions: data.suggestions,
+                          selectedIndex: 0,
+                          x: p.x * pageScale,
+                          y: (p.y + p.h) * pageScale + 2,
+                        });
+                        return;
+                      }
+                    }
+                  } catch {}
+                } else {
+                  setSuggestionBox(null);
+                }
               }
+
               onChange?.(p.key, v);
             };
 
-            const handleInputBlur = () => {
-              if (canTransliterate && val) {
-                const t = transliterate(val);
-                if (t !== val) onChange?.(p.key, t);
+            const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (suggestionBox && suggestionBox.key === p.key && suggestionBox.suggestions.length > 0) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSuggestionBox((prev) =>
+                    prev ? { ...prev, selectedIndex: (prev.selectedIndex + 1) % prev.suggestions.length } : null
+                  );
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSuggestionBox((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          selectedIndex:
+                            (prev.selectedIndex - 1 + prev.suggestions.length) % prev.suggestions.length,
+                        }
+                      : null
+                  );
+                  return;
+                }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const chosen =
+                    suggestionBox.suggestions[suggestionBox.selectedIndex] || suggestionBox.suggestions[0];
+                  applySuggestion(p.key, val, suggestionBox.word, chosen);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setSuggestionBox(null);
+                  return;
+                }
+                if (["1", "2", "3", "4", "5"].includes(e.key) && !e.ctrlKey && !e.altKey) {
+                  const idx = parseInt(e.key, 10) - 1;
+                  if (suggestionBox.suggestions[idx]) {
+                    e.preventDefault();
+                    applySuggestion(p.key, val, suggestionBox.word, suggestionBox.suggestions[idx]);
+                    return;
+                  }
+                }
               }
+            };
+
+            const handleInputBlur = () => {
+              // Delay closing slightly so onMouseDown on suggestion button triggers first
+              setTimeout(() => {
+                if (canTransliterate && val) {
+                  const t = transliterate(val);
+                  if (t !== val) onChange?.(p.key, t);
+                }
+                setSuggestionBox((prev) => (prev?.key === p.key ? null : prev));
+              }, 180);
             };
 
             return (
@@ -532,6 +646,7 @@ function SinglePage({
                 tabIndex={i + 1}
                 value={val}
                 onChange={handleInputChange}
+                onKeyDown={handleKeyDown}
                 onBlur={handleInputBlur}
                 onFocus={() => onFocusField?.(p)}
                 placeholder=""
@@ -549,6 +664,50 @@ function SinglePage({
               />
             );
           })}
+
+          {/* Floating Hindi Transliteration Suggestion Dropdown */}
+          {suggestionBox && (
+            <div
+              className="no-print absolute z-50 bg-white border border-amber-400 rounded-lg shadow-2xl overflow-hidden text-xs py-0.5 animate-in fade-in zoom-in-95 duration-100"
+              style={{
+                left: `${suggestionBox.x}px`,
+                top: `${suggestionBox.y}px`,
+                minWidth: "160px",
+                maxWidth: "260px",
+              }}
+            >
+              <div className="px-2 py-1 text-[10px] font-bold text-amber-900 bg-amber-100/80 border-b border-amber-200 flex items-center justify-between select-none">
+                <span>🇮🇳 शब्द सुझाव (1-5 दबाएं या चुनें)</span>
+                <span className="text-gray-400 text-[9px]">Esc</span>
+              </div>
+              <div className="max-h-48 overflow-y-auto divide-y divide-gray-100">
+                {suggestionBox.suggestions.map((sug, idx) => (
+                  <button
+                    key={`${sug}-${idx}`}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      applySuggestion(suggestionBox.key, values[suggestionBox.key] || "", suggestionBox.word, sug);
+                    }}
+                    className={`w-full text-left px-3 py-1.5 flex items-center justify-between transition cursor-pointer select-none ${
+                      idx === suggestionBox.selectedIndex
+                        ? "bg-amber-600 text-white font-bold"
+                        : "text-slate-800 hover:bg-amber-100"
+                    }`}
+                  >
+                    <span className="hindi text-sm">{sug}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-mono ml-2 ${
+                        idx === suggestionBox.selectedIndex ? "bg-amber-700 text-white" : "text-gray-400 bg-gray-100"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
