@@ -182,6 +182,14 @@ export default function FillPage() {
           </div>
         </div>
         <div className="flex gap-2">
+          {form.code === "2-b" && (
+            <a
+              href="/operator/income-certificate"
+              className="btn btn-primary !bg-emerald-700 hover:!bg-emerald-800 text-white text-xs"
+            >
+              📄 आधिकारिक प्रारूप (Official Form)
+            </a>
+          )}
           <Button variant="ghost" onClick={() => setShareOpen(true)}>
             <MessageCircle size={15} /> WhatsApp link
           </Button>
