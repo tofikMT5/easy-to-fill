@@ -423,17 +423,15 @@ export default function PensionPage() {
   async function handleSave() {
     setBusy(true);
     try {
-      const res = await api.saveDraft({
-        code: "7-c",
-        values,
-        notes: `पेंशन आवेदन - ${values.applicant_name || "अज्ञात"}`,
+      const res = await api<{ id: string }>("/api/submissions", {
+        body: {
+          formCode: "7-c",
+          values,
+          customerName: values.applicant_name || "रामप्रसाद शर्मा",
+        },
       });
-      if (res.ok) {
-        setSavedId((res.data as any).id);
-        setToast("कियोस्क में सुरक्षित कर लिया गया है");
-      } else {
-        setToast("सेव करने में समस्या आई");
-      }
+      setSavedId(res.id);
+      setToast("कियोस्क में सुरक्षित कर लिया गया है");
     } catch {
       setToast("सर्वर त्रुटि: सहेज नहीं सके");
     } finally {
