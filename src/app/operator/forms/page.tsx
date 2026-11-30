@@ -91,6 +91,8 @@ export default function FormsPage() {
                 ? "/operator/death-certificate"
                 : f.code === "8-b"
                 ? "/operator/birth-certificate"
+                : f.code === "7-c"
+                ? "/operator/pension"
                 : `/operator/fill/${f.code}`;
             return (
               <a key={f.code} href={formUrl} className="card group flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-lg">

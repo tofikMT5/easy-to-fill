@@ -96,20 +96,36 @@ export default function OperatorDashboard() {
             <h2 className="text-sm font-bold uppercase tracking-wide">Quick fill</h2>
           </div>
           <ul className="divide-y divide-[#f0ead9]">
-            {forms.slice(0, 7).map((f) => (
-              <li key={f.code}>
-                <a href={f.code === "1-a" ? "/operator/income-certificate" : `/operator/fill/${f.code}`} className="flex items-center gap-3 px-5 py-3 hover:bg-[#fbf7ec]">
-                  <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[color:var(--color-saffron-soft)] text-[11px] font-bold text-[color:var(--color-saffron-deep)]">
-                    {f.code}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="hindi truncate text-sm font-semibold">{f.titleHi}</p>
-                    <p className="truncate text-xs text-[color:var(--color-ink-mute)]">{f.title}</p>
-                  </div>
-                  <Send size={14} className="text-[color:var(--color-ink-mute)]" />
-                </a>
-              </li>
-            ))}
+            {forms.slice(0, 7).map((f) => {
+              const formUrl =
+                f.code === "1-a"
+                  ? "/operator/income-certificate"
+                  : f.code === "2-a"
+                  ? "/operator/caste-certificate"
+                  : f.code === "2-b"
+                  ? "/operator/bonafide-certificate"
+                  : f.code === "8-a"
+                  ? "/operator/death-certificate"
+                  : f.code === "8-b"
+                  ? "/operator/birth-certificate"
+                  : f.code === "7-c"
+                  ? "/operator/pension"
+                  : `/operator/fill/${f.code}`;
+              return (
+                <li key={f.code}>
+                  <a href={formUrl} className="flex items-center gap-3 px-5 py-3 hover:bg-[#fbf7ec]">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[color:var(--color-saffron-soft)] text-[11px] font-bold text-[color:var(--color-saffron-deep)]">
+                      {f.code}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="hindi truncate text-sm font-semibold">{f.titleHi}</p>
+                      <p className="truncate text-xs text-[color:var(--color-ink-mute)]">{f.title}</p>
+                    </div>
+                    <Send size={14} className="text-[color:var(--color-ink-mute)]" />
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </section>
       </div>
