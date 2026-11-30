@@ -222,6 +222,7 @@ function SinglePage({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState(false);
   const [pageHeight, setPageHeight] = useState(841.89);
+  const [pageScale, setPageScale] = useState(scale);
 
   useEffect(() => {
     let cancelled = false;
@@ -248,6 +249,7 @@ function SinglePage({
         await page.render({ canvasContext: ctx, viewport: vp } as any).promise;
         if (!cancelled) {
           setPageHeight(vp.height);
+          setPageScale(s);
           setRendered(true);
         }
       } catch (e) {
@@ -274,29 +276,29 @@ function SinglePage({
           {placements.map((p, i) => {
             const val = values[p.key] ?? "";
             const isCheckbox = p.type === "checkbox" || p.type === "tick";
-            const boxY = p.y + (isCheckbox ? 0 : 14);
-            const boxH = Math.max(16, p.h - (isCheckbox ? 0 : 14));
+            const boxY = p.y;
+            const boxH = p.h;
             const hasError = !!errors?.[p.key];
             const isHighlighted = highlightKey === p.key;
 
             const baseStyle: React.CSSProperties = {
               position: "absolute",
-              left: `${p.x * scale}px`,
-              top: `${boxY * scale}px`,
-              width: `${p.w * scale}px`,
-              height: `${boxH * scale}px`,
+              left: `${p.x * pageScale}px`,
+              top: `${boxY * pageScale}px`,
+              width: `${p.w * pageScale}px`,
+              height: `${boxH * pageScale}px`,
             };
 
             // Checkbox / Tick placement
             if (isCheckbox) {
-              const sq = Math.min(p.h, 16);
+              const sq = Math.min(p.h, p.w, 18);
               const checked = p.type === "checkbox" ? val === "true" : p.condition ? (values[p.condition.key] ?? "") === p.condition.equals : false;
 
               if (!interactive) {
                 return (
                   <div
                     key={`${p.key}-${i}`}
-                    style={{ ...baseStyle, width: `${sq * scale}px`, height: `${sq * scale}px` }}
+                    style={{ ...baseStyle, width: `${sq * pageScale}px`, height: `${sq * pageScale}px` }}
                     className="grid place-items-center text-emerald-700 font-bold"
                   >
                     {checked ? "✓" : ""}
@@ -313,13 +315,13 @@ function SinglePage({
                   onFocus={() => onFocusField?.(p)}
                   style={{
                     position: "absolute",
-                    left: `${p.x * scale}px`,
-                    top: `${(p.y + (p.h - sq) / 2) * scale}px`,
-                    width: `${sq * scale}px`,
-                    height: `${sq * scale}px`,
+                    left: `${p.x * pageScale}px`,
+                    top: `${(p.y + (p.h - sq) / 2) * pageScale}px`,
+                    width: `${sq * pageScale}px`,
+                    height: `${sq * pageScale}px`,
                   }}
                   className={`interactive-input grid place-items-center rounded transition cursor-pointer ${
-                    checked ? "text-emerald-700 font-bold bg-emerald-50/40" : "hover:bg-amber-100/40"
+                    checked ? "text-emerald-700 font-bold bg-emerald-50/50" : "hover:bg-amber-100/40 bg-white/40"
                   } ${hasError ? "ring-2 ring-red-500 bg-red-50/50" : ""} focus:ring-2 focus:ring-amber-500 focus:outline-none`}
                   title={p.labelHi || p.label}
                 >
@@ -434,7 +436,7 @@ function SinglePage({
             }
 
             // Interactive Text / Date Field
-            const fs = Math.min(p.fontSize, boxH * 0.58) * (width / BASE);
+            const fs = Math.min(p.fontSize || 11.5, boxH * 0.68) * pageScale;
             return (
               <input
                 key={`${p.key}-${i}`}
@@ -445,15 +447,15 @@ function SinglePage({
                 onFocus={() => onFocusField?.(p)}
                 placeholder={p.labelHi || p.label}
                 style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input w-full h-full px-1.5 font-medium transition outline-none rounded bg-white/60 hover:bg-white focus:bg-white border ${
+                className={`interactive-input w-full h-full px-1 font-medium transition outline-none text-slate-900 ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError
-                    ? "border-red-500 ring-2 ring-red-400 bg-red-50/60"
+                    ? "border-b-2 border-red-500 bg-red-50/60"
                     : isHighlighted
-                    ? "border-amber-500 ring-2 ring-amber-400/50 bg-amber-50/40"
-                    : "border-transparent hover:border-amber-300"
-                } focus:ring-2 focus:ring-amber-500 focus:border-amber-600 focus:shadow-sm`}
+                    ? "border-b-2 border-amber-500 bg-amber-50/50"
+                    : "border-b border-amber-600/30 hover:border-amber-600 hover:bg-white/80 bg-amber-50/15"
+                } focus:border-b-2 focus:border-amber-600 focus:bg-white focus:shadow-xs`}
                 title={`${p.labelHi} (${p.label})`}
               />
             );

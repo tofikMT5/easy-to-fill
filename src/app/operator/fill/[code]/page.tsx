@@ -227,7 +227,7 @@ export default function FillPage() {
 
         {/* Toolbar Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          {form.code === "2-b" && (
+          {(form.code === "1-a" || form.code === "2-b") && (
             <a
               href="/operator/income-certificate"
               className="btn btn-soft !py-1.5 !px-2.5 text-xs text-amber-800 border-amber-300 bg-amber-50"

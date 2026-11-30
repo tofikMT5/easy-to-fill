@@ -2,653 +2,359 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Printer, ArrowLeft, RotateCcw, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Printer, Save, CheckCircle2, RotateCcw, ZoomIn, ZoomOut, Send } from "lucide-react";
+import PdfPreview from "@/components/PdfPreview";
+import { transliterate } from "@/lib/transliterate";
+import { api } from "@/lib/api";
+import { Toast, Badge, Button } from "@/components/ui";
+import type { Placement } from "@/lib/types";
 
-interface FamilyMember {
-  id: number;
-  name: string;
-  occupation: string;
-  annualIncome: string;
+function p(item: Partial<Placement> & {
+  key: string;
+  label: string;
+  labelHi: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  page: number;
+}): Placement {
+  return {
+    type: "text",
+    fontSize: 12,
+    language: "hi",
+    group: "general",
+    required: false,
+    uppercase: false,
+    align: "left",
+    ...item,
+  };
 }
 
+// Exact placements on Aay Praman Patra (Letter size: 612 x 792 pt)
+const INCOME_PLACEMENTS: Placement[] = [
+  // --- Page 1 ---
+  // 1. Service Type checkboxes (ग्रामीण / नगरीय)
+  p({ key: "service_type_gramin", type: "checkbox", label: "Rural", labelHi: "ग्रामीण", x: 320, y: 70, w: 16, h: 16, page: 1 }),
+  p({ key: "service_type_nagariya", type: "checkbox", label: "Urban", labelHi: "नगरीय", x: 382, y: 70, w: 16, h: 16, page: 1 }),
+
+  // 2. Applicant Name
+  p({ key: "applicant_name", type: "text", label: "Applicant Name", labelHi: "प्रार्थी का नाम", x: 122, y: 94, w: 440, h: 20, page: 1, language: "hi", required: true }),
+
+  // 3. Father / Husband / Guardian Name
+  p({ key: "guardian_name", type: "text", label: "Father/Husband/Guardian Name", labelHi: "पिता/पति/संरक्षक का नाम", x: 172, y: 126, w: 390, h: 20, page: 1, language: "hi", required: true }),
+
+  // 4. Mother Name
+  p({ key: "mother_name", type: "text", label: "Mother Name", labelHi: "माता का नाम", x: 124, y: 158, w: 438, h: 20, page: 1, language: "hi" }),
+
+  // 5(क) House No & Mobile
+  p({ key: "house_no", type: "text", label: "House No.", labelHi: "मकान नम्बर", x: 148, y: 214, w: 115, h: 20, page: 1, language: "en" }),
+  p({ key: "mobile_no", type: "text", label: "Mobile No.", labelHi: "मोबाईल नम्बर", x: 352, y: 214, w: 210, h: 20, page: 1, language: "en" }),
+
+  // 5(ख) Mohalla / Post
+  p({ key: "mohalla_post", type: "text", label: "Mohalla / Post", labelHi: "मौहल्ला/पोस्ट", x: 154, y: 244, w: 408, h: 20, page: 1, language: "hi" }),
+
+  // 5(ग) District & 5(घ) Tehsil
+  p({ key: "janpad", type: "text", label: "District / Janpad", labelHi: "जनपद", x: 114, y: 274, w: 180, h: 20, page: 1, language: "hi" }),
+  p({ key: "tehsil", type: "text", label: "Tehsil", labelHi: "तहसील", x: 362, y: 274, w: 200, h: 20, page: 1, language: "hi" }),
+
+  // 5(ङ) Village Name
+  p({ key: "village_name", type: "text", label: "Village Name (Hindi)", labelHi: "ग्राम का नाम (हिंदी में)", x: 192, y: 302, w: 370, h: 20, page: 1, language: "hi" }),
+
+  // 6. Permanent Address (Line 1 & Line 2)
+  p({ key: "permanent_address_1", type: "text", label: "Permanent Address (Line 1)", labelHi: "स्थाई पता (पंक्ति 1)", x: 122, y: 330, w: 440, h: 20, page: 1, language: "hi" }),
+  p({ key: "permanent_address_2", type: "text", label: "Permanent Address (Line 2)", labelHi: "स्थाई पता (पंक्ति 2)", x: 85, y: 352, w: 477, h: 20, page: 1, language: "hi" }),
+
+  // 7. Occupation
+  p({ key: "occupation", type: "text", label: "Occupation", labelHi: "व्यवसाय", x: 125, y: 382, w: 437, h: 20, page: 1, language: "hi" }),
+
+  // 8. Family Members Table (5 rows x 3 input columns)
+  // Row 1
+  p({ key: "member_1_name", type: "text", label: "Member 1 Name", labelHi: "सदस्य 1 का नाम", x: 112, y: 477, w: 163, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_1_occ", type: "text", label: "Member 1 Occupation", labelHi: "सदस्य 1 व्यवसाय", x: 277, y: 477, w: 137, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_1_inc", type: "text", label: "Member 1 Income", labelHi: "सदस्य 1 आय (वार्षिक)", x: 416, y: 477, w: 136, h: 26, page: 1, language: "en" }),
+
+  // Row 2
+  p({ key: "member_2_name", type: "text", label: "Member 2 Name", labelHi: "सदस्य 2 का नाम", x: 112, y: 503, w: 163, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_2_occ", type: "text", label: "Member 2 Occupation", labelHi: "सदस्य 2 व्यवसाय", x: 277, y: 503, w: 137, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_2_inc", type: "text", label: "Member 2 Income", labelHi: "सदस्य 2 आय (वार्षिक)", x: 416, y: 503, w: 136, h: 26, page: 1, language: "en" }),
+
+  // Row 3
+  p({ key: "member_3_name", type: "text", label: "Member 3 Name", labelHi: "सदस्य 3 का नाम", x: 112, y: 529, w: 163, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_3_occ", type: "text", label: "Member 3 Occupation", labelHi: "सदस्य 3 व्यवसाय", x: 277, y: 529, w: 137, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_3_inc", type: "text", label: "Member 3 Income", labelHi: "सदस्य 3 आय (वार्षिक)", x: 416, y: 529, w: 136, h: 26, page: 1, language: "en" }),
+
+  // Row 4
+  p({ key: "member_4_name", type: "text", label: "Member 4 Name", labelHi: "सदस्य 4 का नाम", x: 112, y: 555, w: 163, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_4_occ", type: "text", label: "Member 4 Occupation", labelHi: "सदस्य 4 व्यवसाय", x: 277, y: 555, w: 137, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_4_inc", type: "text", label: "Member 4 Income", labelHi: "सदस्य 4 आय (वार्षिक)", x: 416, y: 555, w: 136, h: 26, page: 1, language: "en" }),
+
+  // Row 5
+  p({ key: "member_5_name", type: "text", label: "Member 5 Name", labelHi: "सदस्य 5 का नाम", x: 112, y: 581, w: 163, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_5_occ", type: "text", label: "Member 5 Occupation", labelHi: "सदस्य 5 व्यवसाय", x: 277, y: 581, w: 137, h: 26, page: 1, language: "hi" }),
+  p({ key: "member_5_inc", type: "text", label: "Member 5 Income", labelHi: "सदस्य 5 आय (वार्षिक)", x: 416, y: 581, w: 136, h: 26, page: 1, language: "en" }),
+
+  // 9. Categories
+  p({ key: "unskilled_income", type: "text", label: "Unskilled Labour Income", labelHi: "9.1 अकुशल भूमिहीन मजदूर आय रु.", x: 315, y: 654, w: 247, h: 20, page: 1, language: "en" }),
+  p({ key: "skilled_income", type: "text", label: "Skilled Labour Income", labelHi: "9.2 कुशल मजदूर आय रु.", x: 290, y: 683, w: 272, h: 20, page: 1, language: "en" }),
+  p({ key: "agri_village", type: "text", label: "Agri Village", labelHi: "9.3 ग्राम", x: 210, y: 711, w: 80, h: 20, page: 1, language: "hi" }),
+  p({ key: "agri_area", type: "text", label: "Agri Area (Hectares)", labelHi: "क्षेत्रफल (हे०)", x: 365, y: 711, w: 85, h: 20, page: 1, language: "en" }),
+  p({ key: "agri_income", type: "text", label: "Agri Income", labelHi: "आय रु.", x: 500, y: 711, w: 65, h: 20, page: 1, language: "en" }),
+
+  // --- Page 2 ---
+  p({ key: "pension_income", type: "text", label: "Pension Income", labelHi: "9.4 पेंशन से आय रु.", x: 185, y: 43, w: 195, h: 20, page: 2, language: "en" }),
+  p({ key: "service_income", type: "text", label: "Service Income", labelHi: "9.5 सेवायोजन से आय रु.", x: 375, y: 72, w: 187, h: 20, page: 2, language: "en" }),
+  p({ key: "business_income", type: "text", label: "Business Income", labelHi: "9.6 निजी व्यवसाय से आय रु.", x: 305, y: 121, w: 257, h: 20, page: 2, language: "en" }),
+  p({ key: "other_income", type: "text", label: "Other Sources Income", labelHi: "9.7 अन्य स्रोतों से आय रु.", x: 200, y: 149, w: 180, h: 20, page: 2, language: "en" }),
+  p({ key: "total_income", type: "text", label: "Total Annual Family Income", labelHi: "10. परिवार की कुल वार्षिक आय रु.", x: 235, y: 177, w: 200, h: 20, page: 2, language: "en" }),
+  p({ key: "purpose", type: "text", label: "Purpose of Certificate", labelHi: "11. प्रमाण पत्र बनवाने का कारण", x: 220, y: 205, w: 342, h: 20, page: 2, language: "hi" }),
+];
+
 export default function AayPramanPatraPage() {
-  const [serviceType, setServiceType] = useState<"gramin" | "nagariya" | "">("gramin");
-  const [applicantName, setApplicantName] = useState("");
-  const [guardianName, setGuardianName] = useState("");
-  const [motherName, setMotherName] = useState("");
-  const [houseNo, setHouseNo] = useState("");
-  const [mobileNo, setMobileNo] = useState("");
-  const [mohallaPost, setMohallaPost] = useState("");
-  const [janpad, setJanpad] = useState("");
-  const [tehsil, setTehsil] = useState("");
-  const [villageName, setVillageName] = useState("");
-  const [permanentAddress1, setPermanentAddress1] = useState("");
-  const [permanentAddress2, setPermanentAddress2] = useState("");
-  const [occupation, setOccupation] = useState("");
+  const router = useRouter();
+  const [values, setValues] = useState<Record<string, string>>({
+    service_type_gramin: "true",
+    service_type_nagariya: "false",
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [activePlacement, setActivePlacement] = useState<Placement | null>(null);
+  const [docWidth, setDocWidth] = useState(760);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
 
-  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([
-    { id: 1, name: "", occupation: "", annualIncome: "" },
-    { id: 2, name: "", occupation: "", annualIncome: "" },
-    { id: 3, name: "", occupation: "", annualIncome: "" },
-    { id: 4, name: "", occupation: "", annualIncome: "" },
-    { id: 5, name: "", occupation: "", annualIncome: "" },
-  ]);
-
-  const [unskilledIncome, setUnskilledIncome] = useState("");
-  const [skilledIncome, setSkilledIncome] = useState("");
-  const [agriVillage, setAgriVillage] = useState("");
-  const [agriArea, setAgriArea] = useState("");
-  const [agriIncome, setAgriIncome] = useState("");
-
-  const [pensionIncome, setPensionIncome] = useState("");
-  const [serviceIncome, setServiceIncome] = useState("");
-  const [businessIncome, setBusinessIncome] = useState("");
-  const [otherIncome, setOtherIncome] = useState("");
-  const [totalFamilyIncome, setTotalFamilyIncome] = useState("");
-  const [purpose, setPurpose] = useState("");
-
-  const updateFamilyMember = (index: number, field: keyof FamilyMember, value: string) => {
-    setFamilyMembers((prev) => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
+  function setVal(key: string, val: string) {
+    if (key === "service_type_gramin" && val === "true") {
+      setValues((p) => ({ ...p, service_type_gramin: "true", service_type_nagariya: "false" }));
+      return;
+    }
+    if (key === "service_type_nagariya" && val === "true") {
+      setValues((p) => ({ ...p, service_type_gramin: "false", service_type_nagariya: "true" }));
+      return;
+    }
+    setValues((prev) => ({ ...prev, [key]: val }));
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
     });
-  };
+  }
 
-  const handlePrint = () => {
-    window.print();
-  };
+  function handleFillSample() {
+    setValues({
+      service_type_gramin: "true",
+      service_type_nagariya: "false",
+      applicant_name: "रमेश कुमार शर्मा",
+      guardian_name: "श्री रामलाल शर्मा",
+      mother_name: "श्रीमती कमला देवी",
+      house_no: "45-B",
+      mobile_no: "9829012345",
+      mohalla_post: "पोस्ट-बस्सी",
+      janpad: "जयपुर",
+      tehsil: "बस्सी",
+      village_name: "रामपुरा",
+      permanent_address_1: "मकान नं. 45-B, मुख्य बाजार, ग्राम रामपुरा",
+      permanent_address_2: "तहसील बस्सी, जिला जयपुर (राजस्थान) - 303301",
+      occupation: "खेती एवं मजदूरी",
+      member_1_name: "रमेश कुमार शर्मा",
+      member_1_occ: "खेती",
+      member_1_inc: "35,000",
+      member_2_name: "श्रीमती सुनीता देवी",
+      member_2_occ: "गृहिणी",
+      member_2_inc: "0",
+      member_3_name: "अमित शर्मा",
+      member_3_occ: "छात्र",
+      member_3_inc: "0",
+      member_4_name: "",
+      member_4_occ: "",
+      member_4_inc: "",
+      member_5_name: "",
+      member_5_occ: "",
+      member_5_inc: "",
+      unskilled_income: "25,000",
+      skilled_income: "",
+      agri_village: "रामपुरा",
+      agri_area: "1.5",
+      agri_income: "35,000",
+      pension_income: "",
+      service_income: "",
+      business_income: "",
+      other_income: "",
+      total_income: "60,000",
+      purpose: "छात्रवृत्ति एवं सरकारी योजना आवेदन हेतु",
+    });
+    setToast("नमूना डेटा भर दिया गया है (Sample data filled)");
+  }
 
-  const handleFillSample = () => {
-    setServiceType("gramin");
-    setApplicantName("रमेश कुमार शर्मा");
-    setGuardianName("श्री रामलाल शर्मा");
-    setMotherName("श्रीमती कमला देवी");
-    setHouseNo("45-B");
-    setMobileNo("9829012345");
-    setMohallaPost("पोस्ट-बस्सी");
-    setJanpad("जयपुर");
-    setTehsil("बस्सी");
-    setVillageName("रामपुरा");
-    setPermanentAddress1("मकान नं. 45-B, मुख्य बाजार, ग्राम रामपुरा");
-    setPermanentAddress2("तहसील बस्सी, जिला जयपुर (राजस्थान) - 303301");
-    setOccupation("खेती एवं मजदूरी");
+  function handleClear() {
+    setValues({
+      service_type_gramin: "false",
+      service_type_nagariya: "false",
+    });
+    setErrors({});
+    setToast("फ़ॉर्म साफ़ कर दिया गया है");
+  }
 
-    setFamilyMembers([
-      { id: 1, name: "रमेश कुमार शर्मा", occupation: "खेती", annualIncome: "35,000" },
-      { id: 2, name: "श्रीमती सुनीता देवी", occupation: "गृहिणी", annualIncome: "0" },
-      { id: 3, name: "अमित शर्मा", occupation: "छात्र", annualIncome: "0" },
-      { id: 4, name: "", occupation: "", annualIncome: "" },
-      { id: 5, name: "", occupation: "", annualIncome: "" },
-    ]);
+  async function handleSave() {
+    if (!values.applicant_name) {
+      setErrors({ applicant_name: "प्रार्थी का नाम आवश्यक है" });
+      setToast("कृपया प्रार्थी का नाम दर्ज करें");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api<{ id: string }>("/api/submissions", {
+        body: {
+          formCode: "1-a",
+          values,
+          customerName: values.applicant_name || "रमेश कुमार",
+        },
+      });
+      setSavedId(res.id);
+      setToast("फ़ॉर्म सफलतापूर्वक सहेज लिया गया (Saved to Kiosk)");
+    } catch (e: any) {
+      setToast(e?.message ?? "फ़ॉर्म सहेजने में त्रुटि");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    setUnskilledIncome("25,000");
-    setSkilledIncome("");
-    setAgriVillage("रामपुरा");
-    setAgriArea("1.5");
-    setAgriIncome("35,000");
-    setPensionIncome("");
-    setServiceIncome("");
-    setBusinessIncome("");
-    setOtherIncome("");
-    setTotalFamilyIncome("60,000");
-    setPurpose("छात्रवृत्ति एवं सरकारी योजना हेतु");
-  };
-
-  const handleClear = () => {
-    setServiceType("");
-    setApplicantName("");
-    setGuardianName("");
-    setMotherName("");
-    setHouseNo("");
-    setMobileNo("");
-    setMohallaPost("");
-    setJanpad("");
-    setTehsil("");
-    setVillageName("");
-    setPermanentAddress1("");
-    setPermanentAddress2("");
-    setOccupation("");
-    setFamilyMembers([
-      { id: 1, name: "", occupation: "", annualIncome: "" },
-      { id: 2, name: "", occupation: "", annualIncome: "" },
-      { id: 3, name: "", occupation: "", annualIncome: "" },
-      { id: 4, name: "", occupation: "", annualIncome: "" },
-      { id: 5, name: "", occupation: "", annualIncome: "" },
-    ]);
-    setUnskilledIncome("");
-    setSkilledIncome("");
-    setAgriVillage("");
-    setAgriArea("");
-    setAgriIncome("");
-    setPensionIncome("");
-    setServiceIncome("");
-    setBusinessIncome("");
-    setOtherIncome("");
-    setTotalFamilyIncome("");
-    setPurpose("");
-  };
+  // Floating Hinglish Suggestion
+  const activeVal = activePlacement ? values[activePlacement.key] ?? "" : "";
+  const showHinglishHint =
+    activePlacement &&
+    activePlacement.language === "hi" &&
+    activeVal &&
+    !/[\u0900-\u097F]/.test(activeVal) &&
+    activePlacement.type !== "checkbox";
+  const transliterated = showHinglishHint ? transliterate(activeVal) : null;
 
   return (
-    <div className="min-h-screen py-4 px-2 sm:px-4 bg-[#f3f4f6]">
-      {/* Top Action Toolbar (Hidden during print) */}
-      <div className="no-print max-w-[800px] mx-auto mb-6 p-4 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/operator/forms"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:text-emerald-950 transition"
-        >
-          <ArrowLeft size={16} /> फ़ॉर्म्स लाइब्रेरी
-        </Link>
-        <div className="flex items-center gap-2">
+    <div className="mx-auto max-w-5xl space-y-4 pb-16">
+      {/* Top sticky action toolbar (Hidden when printing) */}
+      <div className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/95 p-3.5 shadow-sm backdrop-blur">
+        <div className="flex items-center gap-3">
           <button
+            onClick={() => router.push("/operator/forms")}
+            className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition"
+            title="Back to Form Library"
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="badge badge-saffron font-mono">1-a</span>
+              <Badge tone="pine">आय और जाति</Badge>
+              {savedId && <Badge tone="pine">Saved</Badge>}
+            </div>
+            <h1 className="hindi text-base font-bold leading-tight">
+              आय प्रमाण-पत्र हेतु आवेदन-पत्र (Aay Praman Patra)
+            </h1>
+          </div>
+        </div>
+
+        {/* Toolbar Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Zoom controls */}
+          <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setDocWidth((w) => Math.max(580, w - 60))}
+              className="p-1 hover:text-black text-gray-500 rounded"
+              title="Zoom out"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <span className="px-1 font-mono text-[11px] text-gray-600 font-medium">
+              {Math.round((docWidth / 612) * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setDocWidth((w) => Math.min(960, w + 60))}
+              className="p-1 hover:text-black text-gray-500 rounded"
+              title="Zoom in"
+            >
+              <ZoomIn size={14} />
+            </button>
+          </div>
+
+          <button
+            type="button"
             onClick={handleFillSample}
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition"
+            className="btn btn-soft !py-1.5 !px-2.5 text-xs"
+            title="नमूना डेटा भरें"
           >
-            <CheckCircle2 size={14} /> नमूना डेटा (Sample)
+            <CheckCircle2 size={13} className="text-amber-600" /> नमूना भरें
           </button>
+
           <button
+            type="button"
             onClick={handleClear}
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100 transition"
+            className="btn btn-soft !py-1.5 !px-2 text-xs text-gray-600"
+            title="साफ़ करें"
           >
-            <RotateCcw size={14} /> साफ़ करें
+            <RotateCcw size={13} />
           </button>
+
+          <Button
+            variant="pine"
+            onClick={handleSave}
+            disabled={busy}
+            className="!py-1.5 !px-3.5 text-xs"
+          >
+            <Save size={14} /> {busy ? "Saving…" : "Save"}
+          </Button>
+
+          <Button
+            onClick={() => window.print()}
+            className="!py-1.5 !px-4 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+          >
+            <Printer size={15} /> प्रिंट निकालें (Print)
+          </Button>
+        </div>
+      </div>
+
+      {/* Helper Banner on Screen */}
+      <div className="no-print mx-auto max-w-3xl text-center text-xs text-[color:var(--color-ink-mute)]">
+        <span className="font-semibold text-emerald-800">सीधे दस्तावेज़ पर भरें (Direct Click-to-Fill):</span>{" "}
+        दस्तावेज़ में जहाँ भी खाली लाइन या बॉक्स है, सीधे क्लिक करके लिखें। (Tab से अगले फ़ील्ड पर जाएँ)
+      </div>
+
+      {/* The Authentic 2-Page Government PDF Document with Interactive Field Overlay */}
+      <div className="flex flex-col items-center">
+        <PdfPreview
+          src="/Aay%20Praman%20Patra%20(Income).pdf"
+          placements={INCOME_PLACEMENTS}
+          values={values}
+          width={docWidth}
+          interactive={true}
+          onChange={setVal}
+          errors={errors}
+          renderAllPages={true}
+          onFocusPlacement={(p) => setActivePlacement(p)}
+        />
+      </div>
+
+      {/* Floating Hinglish-to-Devanagari Transliteration Suggestion */}
+      {showHinglishHint && transliterated && transliterated !== activeVal && (
+        <div className="no-print fixed bottom-8 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/95 px-4 py-2 shadow-lg backdrop-blur">
+          <span className="text-xs text-amber-900 font-medium">हिंदी सुझाव:</span>
           <button
-            onClick={handlePrint}
             type="button"
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 shadow transition"
+            onClick={() => {
+              if (activePlacement) setVal(activePlacement.key, transliterated);
+            }}
+            className="flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-0.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition"
           >
-            <Printer size={15} /> प्रिंट करें (Print)
+            <Send size={11} />
+            <span className="hindi">{transliterated}</span>
           </button>
         </div>
-      </div>
+      )}
 
-      {/* Printable Form Sheet Container */}
-      <div className="form-print-wrapper max-w-[800px] mx-auto space-y-8">
-        {/* ==================== PAGE 1 ==================== */}
-        <div className="print-page bg-white text-black p-[28px] sm:p-[36px] shadow-md border border-gray-300 relative font-['Arial_Unicode_MS',_sans-serif] text-[13px] leading-[1.6]">
-          {/* Outer Border matching reference PDF (Page 1) */}
-          <div className="border border-black p-[14px] min-h-[690pt] flex flex-col justify-between">
-            <div>
-              {/* Header */}
-              <div className="text-center mb-5">
-                <h1 className="text-[15px] font-bold underline inline-block tracking-wide">
-                  आय प्रमाण-पत्र हेतु आवेदन-पत्र
-                </h1>
-              </div>
-
-              {/* 1. Service Type */}
-              <div className="flex items-center gap-2 mb-3">
-                <span className="font-medium whitespace-nowrap">1. सेवा का प्रकार (विकल्प टिक करे)</span>
-                <div className="flex items-center gap-6 ml-6">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={serviceType === "gramin"}
-                      onChange={() => setServiceType(serviceType === "gramin" ? "" : "gramin")}
-                      className="w-3.5 h-3.5 border border-black rounded-none accent-black cursor-pointer"
-                    />
-                    <span>1) ग्रामीण</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={serviceType === "nagariya"}
-                      onChange={() => setServiceType(serviceType === "nagariya" ? "" : "nagariya")}
-                      className="w-3.5 h-3.5 border border-black rounded-none accent-black cursor-pointer"
-                    />
-                    <span>2) नगरीय</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* 2. Applicant Name */}
-              <div className="flex items-baseline mb-3">
-                <span className="whitespace-nowrap mr-2">2. प्रार्थी का नाम</span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={applicantName}
-                    onChange={(e) => setApplicantName(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 3. Guardian Name */}
-              <div className="flex items-baseline mb-3">
-                <span className="whitespace-nowrap mr-2">3. पिता/पति/संरक्षक का नाम</span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={guardianName}
-                    onChange={(e) => setGuardianName(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 4. Mother Name */}
-              <div className="flex items-baseline mb-3">
-                <span className="whitespace-nowrap mr-2">4. माता का नाम</span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={motherName}
-                    onChange={(e) => setMotherName(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 5. Current Address */}
-              <div className="mb-2">
-                <div className="mb-2">
-                  <span>5. वर्तमान पता</span>{" "}
-                  <span className="font-bold text-[12px]">(मकान नम्बर,मौहल्ला/पोस्ट,ग्राम मे एक पद अनिवार्य है)</span>
-                </div>
-                <div className="space-y-2.5 pl-2">
-                  {/* (क) House No & Mobile No */}
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="whitespace-nowrap">(क) मकान नम्बर</span>
-                    <div className="flex-1 min-w-[120px] border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={houseNo}
-                        onChange={(e) => setHouseNo(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                    <span className="whitespace-nowrap ml-2">मोबाईल नम्बर</span>
-                    <div className="flex-1 min-w-[140px] border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={mobileNo}
-                        onChange={(e) => setMobileNo(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                  </div>
-
-                  {/* (ख) Mohalla/Post */}
-                  <div className="flex items-baseline">
-                    <span className="whitespace-nowrap mr-2">(ख) मौहल्ला/पोस्ट</span>
-                    <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={mohallaPost}
-                        onChange={(e) => setMohallaPost(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                  </div>
-
-                  {/* (ग) Janpad & (घ) Tehsil */}
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="whitespace-nowrap">(ग) जनपद</span>
-                    <div className="flex-1 min-w-[120px] border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={janpad}
-                        onChange={(e) => setJanpad(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                    <span className="whitespace-nowrap ml-2">(घ) तहसील</span>
-                    <div className="flex-1 min-w-[140px] border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={tehsil}
-                        onChange={(e) => setTehsil(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                  </div>
-
-                  {/* (ड़) Village Name */}
-                  <div className="flex items-baseline">
-                    <span className="whitespace-nowrap mr-2">(ड़) ग्राम का नाम (हिंदी में)</span>
-                    <div className="w-[240px] border-b border-dotted border-black pb-0.5">
-                      <input
-                        type="text"
-                        value={villageName}
-                        onChange={(e) => setVillageName(e.target.value)}
-                        className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 6. Permanent Address (2 lines) */}
-              <div className="mb-3 space-y-1.5">
-                <div className="flex items-baseline">
-                  <span className="whitespace-nowrap mr-2">6. स्थाई पता</span>
-                  <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={permanentAddress1}
-                      onChange={(e) => setPermanentAddress1(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                </div>
-                <div className="border-b border-dotted border-black pb-0.5 ml-14">
-                  <input
-                    type="text"
-                    value={permanentAddress2}
-                    onChange={(e) => setPermanentAddress2(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 7. Occupation */}
-              <div className="flex items-baseline mb-4">
-                <span className="whitespace-nowrap mr-2">7. व्यवसाय</span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={occupation}
-                    onChange={(e) => setOccupation(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 8. Family Details Table */}
-              <div className="mb-4">
-                <div className="mb-1.5">8. परिवार का विवरण :-</div>
-                <div className="w-full overflow-x-auto">
-                  <table className="w-full border-collapse border border-black text-center text-[12px]">
-                    <thead>
-                      <tr className="border-b border-black">
-                        <th className="border-r border-black p-1.5 w-[42px] font-normal">क्र.</th>
-                        <th className="border-r border-black p-1.5 font-normal w-[38%]">परिवार के सदस्य का नाम</th>
-                        <th className="border-r border-black p-1.5 font-normal w-[30%]">व्यवसाय</th>
-                        <th className="p-1.5 font-normal w-[28%]">व्यवसाय से आय (वार्षिक)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {familyMembers.map((member, idx) => (
-                        <tr key={member.id} className="border-b border-black last:border-b-0 h-[26px]">
-                          <td className="border-r border-black p-1">{member.id}</td>
-                          <td className="border-r border-black p-0 text-left">
-                            <input
-                              type="text"
-                              value={member.name}
-                              onChange={(e) => updateFamilyMember(idx, "name", e.target.value)}
-                              className="w-full h-full px-2 py-1 bg-transparent outline-none text-[12px] text-black"
-                            />
-                          </td>
-                          <td className="border-r border-black p-0 text-left">
-                            <input
-                              type="text"
-                              value={member.occupation}
-                              onChange={(e) => updateFamilyMember(idx, "occupation", e.target.value)}
-                              className="w-full h-full px-2 py-1 bg-transparent outline-none text-[12px] text-black"
-                            />
-                          </td>
-                          <td className="p-0 text-right">
-                            <input
-                              type="text"
-                              value={member.annualIncome}
-                              onChange={(e) => updateFamilyMember(idx, "annualIncome", e.target.value)}
-                              className="w-full h-full px-2 py-1 bg-transparent outline-none text-[12px] text-right text-black"
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* 9. Income Criteria (Categories) */}
-              <div className="space-y-2.5">
-                <div>9. आय निर्धारण हेतु आवेदक की श्रेणियाँ (कम से कम एक श्रेणी का विवरण देना अनिवार्य है)</div>
-
-                {/* 9.1 Unskilled */}
-                <div className="flex items-baseline pl-2">
-                  <span className="whitespace-nowrap mr-2">9.1 अकुशल भूमिहीन मजदूर / खेतिहर मजदूर से आय रु.</span>
-                  <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={unskilledIncome}
-                      onChange={(e) => setUnskilledIncome(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                </div>
-
-                {/* 9.2 Skilled */}
-                <div className="flex items-baseline pl-2">
-                  <span className="whitespace-nowrap mr-2">9.2 कुशल मजदूर/ कुशल खेतिहर मजदूर से आय रु.</span>
-                  <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={skilledIncome}
-                      onChange={(e) => setSkilledIncome(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                </div>
-
-                {/* 9.3 Agricultural land */}
-                <div className="flex flex-wrap items-baseline gap-2 pl-2">
-                  <span className="whitespace-nowrap">9.3 कृषि भूमि का विवरण : ग्राम</span>
-                  <div className="flex-1 min-w-[100px] border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={agriVillage}
-                      onChange={(e) => setAgriVillage(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                  <span className="whitespace-nowrap ml-1">क्षेत्रफल(हेo) में</span>
-                  <div className="w-[90px] border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={agriArea}
-                      onChange={(e) => setAgriArea(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                  <span className="whitespace-nowrap ml-1">आय रु.</span>
-                  <div className="w-[100px] border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={agriIncome}
-                      onChange={(e) => setAgriIncome(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ==================== PAGE 2 ==================== */}
-        <div className="print-page bg-white text-black p-[28px] sm:p-[36px] shadow-md border border-gray-300 relative font-['Arial_Unicode_MS',_sans-serif] text-[13px] leading-[1.6]">
-          {/* Outer Border matching reference PDF (Page 2) */}
-          <div className="border border-black p-[14px] min-h-[520pt] flex flex-col justify-start">
-            <div className="space-y-3">
-              {/* 9.4 Pension */}
-              <div className="flex items-baseline">
-                <span className="whitespace-nowrap mr-2">9.4 पेंशन से आय रु.</span>
-                <div className="w-[260px] border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={pensionIncome}
-                    onChange={(e) => setPensionIncome(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 9.5 Service / Employment */}
-              <div className="flex items-baseline">
-                <span className="whitespace-nowrap mr-2">
-                  9.5 सेवायोजन से आय रु (वेतन पर्ची / प्रमाण पत्र संलग्न करना अनिवार्य है)
-                </span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={serviceIncome}
-                    onChange={(e) => setServiceIncome(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 9.6 Private business (2 lines description) */}
-              <div className="space-y-1">
-                <div className="leading-relaxed">
-                  9.6 निजी व्यवसाय से आय रु. (दुकान का वार्षिक किराया मूल्य , व्यापार कर विभाग में दाखिल विवरणी की कुल
-                  धनराशि एवं वार्षिक
-                </div>
-                <div className="flex items-baseline pl-4">
-                  <span className="whitespace-nowrap mr-2">
-                    आयकर विवरणी की रसीद संलग्न करना अनिवार्य है)
-                  </span>
-                  <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                    <input
-                      type="text"
-                      value={businessIncome}
-                      onChange={(e) => setBusinessIncome(e.target.value)}
-                      className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* 9.7 Other sources */}
-              <div className="flex items-baseline">
-                <span className="whitespace-nowrap mr-2">9.7 अन्य स्रोतों आय रु.</span>
-                <div className="w-[260px] border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={otherIncome}
-                    onChange={(e) => setOtherIncome(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 10. Total Family Income */}
-              <div className="flex items-baseline pt-1">
-                <span className="whitespace-nowrap mr-2 font-medium">10. परिवार की कुल वार्षिक आय रु.</span>
-                <div className="w-[260px] border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={totalFamilyIncome}
-                    onChange={(e) => setTotalFamilyIncome(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-bold text-black"
-                  />
-                </div>
-              </div>
-
-              {/* 11. Purpose */}
-              <div className="flex items-baseline">
-                <span className="whitespace-nowrap mr-2">11. प्रमाण पत्र बनवाने का कारण</span>
-                <div className="flex-1 border-b border-dotted border-black pb-0.5">
-                  <input
-                    type="text"
-                    value={purpose}
-                    onChange={(e) => setPurpose(e.target.value)}
-                    className="w-full bg-transparent outline-none text-[13px] px-1 font-medium text-black"
-                  />
-                </div>
-              </div>
-
-              {/* Guidelines / Criteria Box */}
-              <div className="border border-black p-2.5 mt-5 text-[11px] leading-[1.55] space-y-2">
-                <p className="text-justify">
-                  * परिवार की आय का आगणन करने हेतु परिवार में पति-पत्नी,अवयस्क एवं अविवाहित वयस्क संताने तथा आश्रित माता
-                  पिता को सम्मिलित किया जायेगा इसमें आश्रित का तात्पर्य जिनकी स्वयं की कोई आय न हो और जो परिवार के साथ
-                  रहते हो । आय का आगणन करने के लिए परिवार की समस्त आय को संज्ञान में लिया जायेगा । परिवार के मुखिया की
-                  आय एवं परिवार के अन्य सदस्यों की आय के आधार पर आय प्रमाणपत्र को निर्गत किया जायेगा परन्तु परिवार में कोई
-                  विधवा अथवा परित्यक्ता महिला होने की दशा में उसकी आय में सम्मिलित नहीं किया जायेगा |
-                </p>
-                <p>
-                  * कुशल मजदुर : (लोहार ,बढ़ई , राजगीर ,शिल्पकार ,फिरिवाले ,खोमचे वाले ,पान की गुमटी वाले तथा अन्य छोटे
-                  व्यवसायी)
-                </p>
-                <p>
-                  * निजी व्यवसाय : (डॉक्टर ,वकील ,आर्किटेक्ट, चार्टेड एकाउन्टेंट , माध्यम एव बड़े व्यवसायी)
-                </p>
-              </div>
-
-              {/* Required Documents Section */}
-              <div className="mt-6 pt-1 space-y-2.5">
-                <h3 className="font-bold text-[13px]">आवश्यक दस्तावेज –</h3>
-                <ol className="space-y-1.5 pl-2 text-[12.5px]">
-                  <li>1. आवेदक का फोटो</li>
-                  <li>2. स्वप्रमाणित घोषणा पत्र</li>
-                  <li>3. राशन कार्ड की छाया प्रति अथवा बिजली का बिल</li>
-                  <li>4. वेतन भोगी होने की दशा में वेतन पर्ची</li>
-                </ol>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Embedded Print Styles */}
-      <style jsx global>{`
-        @media print {
-          /* Page setup for Letter format (612pt x 792pt) */
-          @page {
-            size: letter portrait;
-            margin: 0mm;
-          }
-          html,
-          body {
-            background: #ffffff !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            color: #000000 !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          /* Hide all application chrome, navigation, headers and buttons */
-          .no-print,
-          aside,
-          header,
-          nav,
-          footer {
-            display: none !important;
-          }
-          .form-print-wrapper {
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            space-y: 0 !important;
-          }
-          .print-page {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-height: 100vh !important;
-            margin: 0 !important;
-            padding: 30pt 35pt !important;
-            box-shadow: none !important;
-            border: none !important;
-            page-break-after: always !important;
-            break-after: page !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-          }
-          /* Ensure inputs print cleanly without box borders, showing text cleanly */
-          input[type="text"] {
-            border: none !important;
-            background: transparent !important;
-            color: #000000 !important;
-            box-shadow: none !important;
-          }
-        }
-      `}</style>
+      {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
     </div>
   );
 }

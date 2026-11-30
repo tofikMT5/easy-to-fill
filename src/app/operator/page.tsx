@@ -98,7 +98,7 @@ export default function OperatorDashboard() {
           <ul className="divide-y divide-[#f0ead9]">
             {forms.slice(0, 7).map((f) => (
               <li key={f.code}>
-                <a href={`/operator/fill/${f.code}`} className="flex items-center gap-3 px-5 py-3 hover:bg-[#fbf7ec]">
+                <a href={f.code === "1-a" ? "/operator/income-certificate" : `/operator/fill/${f.code}`} className="flex items-center gap-3 px-5 py-3 hover:bg-[#fbf7ec]">
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[color:var(--color-saffron-soft)] text-[11px] font-bold text-[color:var(--color-saffron-deep)]">
                     {f.code}
                   </div>

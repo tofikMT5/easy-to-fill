@@ -68,10 +68,10 @@ export default function FormsPage() {
       <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-600 text-white font-bold text-sm">
-            2-b
+            1-a
           </div>
           <div>
-            <h2 className="font-bold text-amber-950 text-sm">आय प्रमाण-पत्र (Aay Praman Patra - Income Certificate)</h2>
+            <h2 className="font-bold text-amber-950 text-sm">आय प्रमाण-पत्र हेतु आवेदन-पत्र (Aay Praman Patra)</h2>
             <p className="text-xs text-amber-800">मूल आधिकारिक 2-पेज प्रारूप पर आधारित वेब फ़ॉर्म (Print-ready with exact Hindi typography)</p>
           </div>
         </div>
@@ -98,7 +98,7 @@ export default function FormsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((f) => {
-            const formUrl = f.code === "2-b" ? "/operator/income-certificate" : `/operator/fill/${f.code}`;
+            const formUrl = f.code === "1-a" || f.code === "2-b" ? "/operator/income-certificate" : `/operator/fill/${f.code}`;
             return (
               <a key={f.code} href={formUrl} className="card group flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
               <div className="flex items-start justify-between gap-2">
