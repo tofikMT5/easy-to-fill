@@ -10,7 +10,6 @@ import {
   Send,
   IndianRupee,
   User,
-  Phone,
   FileText,
   CheckCircle2,
   Printer,
@@ -41,7 +40,6 @@ interface OrderWorkbenchData {
   title: string;
   titleHi: string;
   customerName: string;
-  clientPhone: string | null;
   clientMessage: string | null;
   workStatus: "pending" | "in_progress" | "completed";
   paymentStatus: string;
@@ -469,7 +467,7 @@ export default function LinksPage() {
                           {order.isForwarded && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#fef2d6] px-3 py-0.5 text-[11px] font-extrabold text-[#8a5d14]">
                               <Share2 size={11} />
-                              Forwarded Link (Sent to {order.sentToName || order.sentToPhone || "Client"} → Filled by {order.clientName})
+                              Forwarded Link (Sent to {order.sentToName || "Recipient"} → Filled by {order.clientName})
                             </span>
                           )}
                         </div>
@@ -482,22 +480,10 @@ export default function LinksPage() {
                             <div>
                               <p className="text-sm font-extrabold text-[#2f231d]">{order.clientName}</p>
                               <p className="text-xs font-semibold text-[#75665c]">
-                                {order.clientPhone ? `+91 ${order.clientPhone}` : "No number"} · {timeAgo(order.submittedAt)}
+                                Submitted {timeAgo(order.submittedAt)}
                               </p>
                             </div>
                           </div>
-
-                          {order.clientPhone && (
-                            <a
-                              href={`https://wa.me/${order.clientPhone.length === 10 ? "91" + order.clientPhone : order.clientPhone}?text=${encodeURIComponent(`नमस्ते ${order.clientName} जी, आपका "${order.formTitleHi}" आवेदन प्राप्त हो गया है।`)}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="clay-pill-badge inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#2f6f5b] hover:scale-105"
-                            >
-                              <Phone size={12} />
-                              <span>WhatsApp Client</span>
-                            </a>
-                          )}
                         </div>
 
                         {/* Client Requirement / Changes Message */}
@@ -584,8 +570,7 @@ export default function LinksPage() {
                         </div>
 
                         <p className="text-xs font-medium text-[#75665c]">
-                          Sent to: <b>{s.customerName || "Direct Link"}</b>{" "}
-                          {s.customerPhone ? `(+91 ${s.customerPhone})` : ""} · Created {formatDateTime(s.createdAt)}
+                          Sent to: <b>{s.customerName || "WhatsApp Client"}</b> · Created {formatDateTime(s.createdAt)}
                         </p>
                       </div>
 
@@ -615,7 +600,7 @@ export default function LinksPage() {
                               <span>Copy</span>
                             </button>
                             <a
-                              href={`https://wa.me/${s.customerPhone ? (s.customerPhone.length === 10 ? "91" + s.customerPhone : s.customerPhone) : ""}?text=${encodeURIComponent(`नमस्ते, "${s.formTitleHi}" फ़ॉर्म लिंक (शुल्क ₹${s.price}):\n${s.shareUrl}`)}`}
+                              href={`https://wa.me/?text=${encodeURIComponent(`नमस्ते, "${s.formTitleHi}" फ़ॉर्म लिंक (शुल्क ₹${s.price}):\n${s.shareUrl}`)}`}
                               target="_blank"
                               rel="noreferrer"
                               className="clay-btn-teal flex items-center gap-1 px-3 py-1.5 text-xs"
@@ -658,9 +643,6 @@ export default function LinksPage() {
                     {workbench.formCode}
                   </span>
                   <span className="text-sm font-extrabold text-[#2f231d]">{workbench.customerName}</span>
-                  {workbench.clientPhone && (
-                    <span className="text-xs font-semibold text-[#6b5d54]">+91 {workbench.clientPhone}</span>
-                  )}
                   <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                     Paid ₹{workbench.paymentAmount} ✓
                   </span>

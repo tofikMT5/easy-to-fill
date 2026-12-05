@@ -656,13 +656,10 @@ function SinglePage({
             }
 
             // Interactive Text / Date Field
-            const fs = Math.min(p.fontSize || 11.5, boxH * 0.68) * pageScale;
+            const fs = Math.min(p.fontSize || 11.5, boxH * 0.72) * pageScale;
             const isNumeric =
-              p.key.includes("mobile") ||
-              p.key.includes("inc") ||
-              p.key.includes("income") ||
-              p.key.includes("area") ||
-              p.key.includes("no");
+              p.language === "en" ||
+              /(^|_)(mobile|phone|inc|income|aadhaar|pin|pincode|roll|no|num|year|age|date|dob)($|_)/i.test(p.key);
             const canTransliterate = typingLang === "hi" && !isNumeric;
 
             const handleInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -784,8 +781,8 @@ function SinglePage({
                 onBlur={handleInputBlur}
                 onFocus={() => onFocusField?.(p)}
                 placeholder=""
-                style={{ ...baseStyle, fontSize: `${fs}px` }}
-                className={`interactive-input print-field px-1.5 font-medium transition outline-none text-slate-900 rounded-xs ${
+                style={{ ...baseStyle, fontSize: `${fs}px`, lineHeight: 1.1, zIndex: isHighlighted ? 30 : 12 }}
+                className={`interactive-input print-field pointer-events-auto px-1 py-0 font-medium transition outline-none text-slate-900 rounded-xs ${
                   p.align === "center" ? "text-center" : "text-left"
                 } ${isIndic(val) ? "hindi" : ""} ${
                   hasError

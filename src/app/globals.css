@@ -563,15 +563,16 @@ body {
     width: var(--print-width) !important;
     height: var(--print-height) !important;
     font-size: var(--print-fs) !important;
-    line-height: var(--print-height) !important;
+    line-height: 1.15 !important;
     border: none !important;
     border-bottom: none !important;
     background: transparent !important;
     outline: none !important;
     box-shadow: none !important;
     color: #000000 !important;
-    padding: 0 1px !important;
+    padding: 0 2px !important;
     margin: 0 !important;
+    overflow: hidden !important;
     font-weight: 600 !important;
     box-sizing: border-box !important;
     -webkit-print-color-adjust: exact !important;

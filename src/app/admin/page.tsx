@@ -177,10 +177,10 @@ export default function AdminDashboard() {
               <ArrowRight size={16} className="text-[#476d9c]" />
             </a>
 
-            <a href="/admin/security" className="clay-stat-butter flex items-center justify-between p-4 transition hover:-translate-y-0.5">
+            <a href="/admin/crm" className="clay-stat-butter flex items-center justify-between p-4 transition hover:-translate-y-0.5">
               <div>
-                <p className="text-sm font-extrabold text-[#3b2f16]">Security Audit</p>
-                <p className="text-[11px] font-semibold text-[#9a721a]">Logins & system events</p>
+                <p className="text-sm font-extrabold text-[#3b2f16]">Client CRM & Excel</p>
+                <p className="text-[11px] font-semibold text-[#9a721a]">Names, numbers & .xlsx export</p>
               </div>
               <ArrowRight size={16} className="text-[#9a721a]" />
             </a>

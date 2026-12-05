@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   Home,
   Users,
+  Contact,
   FileSpreadsheet,
   Inbox,
   ShieldCheck,
@@ -21,6 +22,7 @@ import { Spinner } from "@/components/ui";
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: Home, exact: true, iconBg: "from-[#679c8d] to-[#4c7c6f]" },
   { href: "/admin/operators", label: "Operators", icon: Users, iconBg: "from-[#f3976e] to-[#df7346]" },
+  { href: "/admin/crm", label: "Client CRM", icon: Contact, iconBg: "from-[#d48ab8] to-[#b05d90]" },
   { href: "/admin/forms", label: "Form library", icon: FileSpreadsheet, iconBg: "from-[#e8ba62] to-[#cb983b]" },
   { href: "/admin/tickets", label: "Tickets", icon: Inbox, iconBg: "from-[#82a5cf] to-[#5e82af]" },
   { href: "/admin/security", label: "Security log", icon: ShieldCheck, iconBg: "from-[#88b38b] to-[#5d8e61]" },

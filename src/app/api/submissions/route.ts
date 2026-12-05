@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     formCode: r.formCode,
     source: r.source,
     customerName: r.customerName,
-    mobileLast4: r.mobileLast4,
+    mobileLast4: null,
     printedAt: r.printedAt,
     submittedAt: r.submittedAt,
     updatedAt: r.updatedAt,
