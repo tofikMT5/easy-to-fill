@@ -71,12 +71,20 @@ export const submissionsTable = pgTable("submissions", {
   source: text("source").notNull().default("operator"), // 'operator' | 'customer'
   customerName: text("customer_name").notNull().default(""), // plain for list view
   mobileLast4: text("mobile_last4"),
+  shareId: text("share_id"),
+  clientPhone: text("client_phone"),
+  clientMessage: text("client_message"),
+  workStatus: text("work_status").notNull().default("pending"), // 'pending' | 'in_progress' | 'completed'
+  paymentStatus: text("payment_status").notNull().default("unpaid"), // 'unpaid' | 'paid'
+  paymentAmount: integer("payment_amount").notNull().default(0),
+  paymentRef: text("payment_ref"),
   dataEnc: text("data_enc").notNull(),
   printedAt: timestamp("printed_at", { withTimezone: true }),
   submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().default(sql`now()`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`now()`),
 }, (t) => ({
   operatorIdx: index("submissions_operator_idx").on(t.operatorId),
+  shareIdx: index("submissions_share_idx").on(t.shareId),
 }));
 
 /* ---------- WhatsApp share links ---------- */
@@ -85,8 +93,12 @@ export const sharesTable = pgTable("shares", {
   operatorId: text("operator_id").notNull(),
   formCode: text("form_code").notNull(),
   tokenHash: text("token_hash").notNull(),
+  tokenEnc: text("token_enc"),
   customerName: text("customer_name"),
   customerPhoneEnc: text("customer_phone_enc"),
+  price: integer("price").notNull().default(50),
+  multiUse: boolean("multi_use").notNull().default(true),
+  note: text("note"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   usedSubmissionId: text("used_submission_id"),

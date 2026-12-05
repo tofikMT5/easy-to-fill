@@ -90,11 +90,37 @@ export interface ShareInfo {
   formTitle: string;
   formTitleHi: string;
   customerName: string | null;
+  customerPhone?: string | null;
+  shareUrl?: string | null;
+  price: number;
+  multiUse: boolean;
+  note?: string | null;
+  submissionCount?: number;
   createdAt: Date;
   expiresAt: Date;
   usedAt: Date | null;
   revokedAt: Date | null;
   status: "active" | "used" | "expired" | "revoked";
+}
+
+export interface ClientOrderInfo {
+  id: string;
+  formCode: string;
+  formTitle: string;
+  formTitleHi: string;
+  shareId: string | null;
+  sentToName: string | null;
+  sentToPhone: string | null;
+  clientName: string;
+  clientPhone: string | null;
+  clientMessage: string | null;
+  workStatus: "pending" | "in_progress" | "completed";
+  paymentStatus: "unpaid" | "paid";
+  paymentAmount: number;
+  paymentRef: string | null;
+  isForwarded: boolean;
+  submittedAt: Date;
+  updatedAt: Date;
 }
 
 export interface Me {

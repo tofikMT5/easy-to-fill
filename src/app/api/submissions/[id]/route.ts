@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { submissionsTable, formsTable, sharesTable } from "@/db/schema";
 import { requireRole } from "@/server/session";
-import { validateValues, validateFieldMap } from "@/server/forms";
+import { sanitizePartialValues } from "@/server/forms";
+import { getFormPlacements } from "@/lib/form-placements";
+import { getFormPdfUrl } from "@/lib/form-routes";
 import { encryptString, decryptString, newToken, sha256Hex, generateId } from "@/server/crypto";
 import { logAudit } from "@/server/audit";
 import { getClientIp, checkCsrf } from "@/server/csrf";
@@ -37,7 +39,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const owner = await loadOwned(auth.session.actorId, id);
   if (!owner) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
   const values = await decryptedValues(owner.sub.dataEnc);
-  const v = owner.form?.fieldMap ? validateFieldMap(owner.form.fieldMap) : { ok: false as const, errors: ["no map"] };
+  const placements = getFormPlacements(owner.sub.formCode) || owner.form?.fieldMap?.placements || [];
   return Response.json({
     ok: true,
     data: {
@@ -48,6 +50,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       source: owner.sub.source,
       customerName: owner.sub.customerName,
       mobileLast4: owner.sub.mobileLast4,
+      clientPhone: owner.sub.clientPhone,
+      clientMessage: owner.sub.clientMessage,
+      workStatus: owner.sub.workStatus,
+      paymentStatus: owner.sub.paymentStatus,
+      paymentAmount: owner.sub.paymentAmount,
+      paymentRef: owner.sub.paymentRef,
+      pdfUrl: getFormPdfUrl(owner.sub.formCode),
+      placements,
       values,
       submittedAt: owner.sub.submittedAt,
       updatedAt: owner.sub.updatedAt,
@@ -65,20 +75,27 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (!auth.ok) return new Response(null, { status: auth.reason === "forbidden" ? 403 : 401 });
   const owner = await loadOwned(auth.session.actorId, id);
   if (!owner) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
-  if (!owner.form?.fieldMap) return Response.json({ ok: false, error: "Not fillable" }, { status: 400 });
 
   let body: any;
   try { body = await req.json(); } catch { return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 }); }
-  const values: Record<string, any> = body?.values ?? {};
-  const customerName = typeof body?.customerName === "string" ? body.customerName.trim().slice(0, 120) : owner.sub.customerName;
 
-  const v = validateFieldMap(owner.form.fieldMap);
-  if (!v.ok || !v.parsed) return Response.json({ ok: false, error: "Invalid field map" }, { status: 500 });
-  const { values: clean, errors } = validateValues(v.parsed.placements, values);
-  if (errors.length) return Response.json({ ok: false, error: errors[0], errors }, { status: 400 });
+  const updateFields: Record<string, any> = { updatedAt: new Date() };
 
-  const dataEnc = encryptString(JSON.stringify({ values: clean }));
-  await db.update(submissionsTable).set({ dataEnc, customerName: customerName || owner.sub.customerName, updatedAt: new Date() }).where(eq(submissionsTable.id, id));
+  if (typeof body?.workStatus === "string" && ["pending", "in_progress", "completed"].includes(body.workStatus)) {
+    updateFields.workStatus = body.workStatus;
+  }
+
+  if (typeof body?.customerName === "string" && body.customerName.trim()) {
+    updateFields.customerName = body.customerName.trim().slice(0, 120);
+  }
+
+  if (body?.values && typeof body.values === "object") {
+    const placements = getFormPlacements(owner.sub.formCode) || owner.form?.fieldMap?.placements || [];
+    const clean = sanitizePartialValues(placements, body.values);
+    updateFields.dataEnc = encryptString(JSON.stringify({ values: clean }));
+  }
+
+  await db.update(submissionsTable).set(updateFields).where(eq(submissionsTable.id, id));
   await logAudit("submission.update", { actorType: "operator", actorId: auth.session.actorId, ip: getClientIp(req), meta: { formCode: owner.sub.formCode } });
   return Response.json({ ok: true, data: { id } });
 }

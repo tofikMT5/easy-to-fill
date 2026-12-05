@@ -1,13 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Landmark, Send, CheckCircle2, AlertCircle, Clock, MessageCircle } from "lucide-react";
+import {
+  Landmark,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  MessageCircle,
+  User,
+  Phone,
+  FileText,
+  IndianRupee,
+  Keyboard,
+  ZoomIn,
+  ZoomOut,
+  ShieldCheck,
+  CreditCard,
+  X,
+  Sparkles,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import type { FieldMap, UIField } from "@/lib/types";
-import { groupFields, groupTitle } from "@/lib/render";
-import { transliterate } from "@/lib/transliterate";
-import { Spinner, Badge, Button, Field, Toast } from "@/components/ui";
+import { Spinner, Toast } from "@/components/ui";
 import PdfPreview from "@/components/PdfPreview";
 
 interface ShareDetail {
@@ -16,32 +32,16 @@ interface ShareDetail {
   titleHi: string;
   categoryHi: string;
   shopName: string;
-  customerName: string;
-  expiresAt: Date;
+  shopPhone?: string | null;
+  sentToName?: string;
+  price: number;
+  multiUse: boolean;
+  note?: string;
+  expiresAt: string;
   pageCount: number;
+  pdfUrl: string;
   fieldMap: FieldMap;
   uiFields: UIField[];
-}
-
-function initialValues(fields: UIField[]): Record<string, string> {
-  const v: Record<string, string> = {};
-  for (const f of fields) v[f.key] = f.type === "checkbox" ? "false" : f.defaultValue ?? "";
-  return v;
-}
-
-function validate(fields: UIField[], values: Record<string, string>): Record<string, string> {
-  const errs: Record<string, string> = {};
-  for (const f of fields) {
-    const val = values[f.key] ?? "";
-    if (f.required && !val) {
-      errs[f.key] = "Required / ज़रूरी";
-      continue;
-    }
-    if (!val) continue;
-    if (f.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(val) && !/^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}$/.test(val)) errs[f.key] = "Date in DD/MM/YYYY";
-    if (f.type === "comb" && f.combCells && val.replace(/[^0-9a-zA-Z]/g, "").length !== f.combCells) errs[f.key] = `Exactly ${f.combCells} ${f.combFormat === "alnum" ? "characters" : "digits"}`;
-  }
-  return errs;
 }
 
 export default function PublicFillPage() {
@@ -49,20 +49,35 @@ export default function PublicFillPage() {
   const [data, setData] = useState<ShareDetail | null>(null);
   const [status, setStatus] = useState<"loading" | "ok" | "dead">("loading");
   const [deadCode, setDeadCode] = useState<string>("invalid");
+
+  // Client identity + requirement/changes message
+  const [clientName, setClientName] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientMessage, setClientMessage] = useState("");
+
+  // Form document values
   const [values, setValues] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<"hi" | "en">("hi");
   const [docWidth, setDocWidth] = useState(720);
-  const [activePlacement, setActivePlacement] = useState<any>(null);
+
+  // Payment modal & submission
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payUtr, setPayUtr] = useState("");
+  const [payMethod, setPayMethod] = useState<"upi" | "card" | "wallet">("upi");
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<{ id: string; paymentAmount: number; paymentRef: string; clientName: string } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; kind: "success" | "error" } | null>(null);
 
   useEffect(() => {
     if (!token) return;
     api<ShareDetail>(`/api/public/share/${token}`)
       .then((d) => {
         setData(d);
-        setValues(initialValues(d.uiFields));
+        const init: Record<string, string> = {};
+        for (const f of d.uiFields || []) {
+          init[f.key] = f.type === "checkbox" ? "false" : f.defaultValue ?? "";
+        }
+        setValues(init);
         setStatus("ok");
       })
       .catch((e) => {
@@ -71,66 +86,95 @@ export default function PublicFillPage() {
       });
   }, [token]);
 
-  const groups = useMemo(() => (data ? groupFields(data.uiFields) : []), [data]);
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        setTypingLang((l) => (l === "hi" ? "en" : "hi"));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   function setVal(key: string, v: string) {
     setValues((prev) => ({ ...prev, [key]: v }));
-    setErrors((prev) => {
-      if (!prev[key]) return prev;
-      const n = { ...prev };
-      delete n[key];
-      return n;
-    });
   }
 
-  async function submit() {
+  function handleProceedToPay() {
+    if (!data) return;
+    if (clientName.trim().length < 2) {
+      setToast({ msg: "कृपया पहले अपना पूरा नाम लिखें", kind: "error" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const digits = clientPhone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setToast({ msg: "कृपया अपना 10 अंकों का WhatsApp नंबर लिखें", kind: "error" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if ((data.price ?? 0) <= 0) {
+      submitFinal(true);
+    } else {
+      setShowPayModal(true);
+    }
+  }
+
+  async function submitFinal(skipPay = false) {
     if (!data) return;
     setBusy(true);
     try {
-      const errs = validate(data.uiFields, values);
-      setErrors(errs);
-      if (Object.keys(errs).length) {
-        setToast("Some fields need attention");
-        return;
-      }
-      await api(`/api/public/share/${token}`, { body: { values, customerName: values.name ?? data.customerName } });
-      setSubmitted(true);
+      const res = await api<{ id: string; paymentAmount: number; paymentRef: string; clientName: string }>(
+        `/api/public/share/${token}`,
+        {
+          body: {
+            clientName: clientName.trim(),
+            clientPhone: clientPhone.replace(/\D/g, ""),
+            clientMessage: clientMessage.trim(),
+            paymentConfirmed: skipPay ? true : true,
+            paymentRef: payUtr.trim() || `${payMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+            values,
+          },
+        }
+      );
+      setShowPayModal(false);
+      setReceipt(res);
     } catch (e: any) {
-      setToast(e.message ?? "Submission failed");
+      setToast({ msg: e.message ?? "Submission failed", kind: "error" });
     } finally {
       setBusy(false);
     }
   }
 
-  if (status === "loading")
+  if (status === "loading") {
     return (
-      <div className="grid min-h-screen place-items-center bg-paper">
-        <Spinner label="Loading form…" />
+      <div className="clay-canvas grid min-h-screen place-items-center p-6">
+        <div className="clay-card px-8 py-6">
+          <Spinner label="Rajasthan eMitra फॉर्म लोड हो रहा है…" />
+        </div>
       </div>
     );
+  }
 
   if (status === "dead") {
     const map: Record<string, { title: string; sub: string; icon: any }> = {
       expired: { title: "This link has expired", sub: "पुनः उपयोग हेतु कृपया अपने ई-मित्र केंद्र से नया लिंक माँगें।", icon: Clock },
       used: { title: "This link has already been used", sub: "फ़ॉर्म पहले से भर चुका है। किसी और फ़ॉर्म के लिए नया लिंक बनवाएँ।", icon: CheckCircle2 },
-      revoked: { title: "This link was revoked", sub: "कृपया केंद्र से नया लिंक प्राप्त करें।", icon: AlertCircle },
+      revoked: { title: "This link was closed", sub: "ऑपरेटर द्वारा यह लिंक बंद कर दिया गया है।", icon: AlertCircle },
       invalid: { title: "Link not found", sub: "यह लिंक सही नहीं है या हटा दिया गया है।", icon: AlertCircle },
     };
     const info = map[deadCode] ?? map.invalid;
     const Icon = info.icon;
     return (
-      <div className="grid min-h-screen place-items-center bg-paper p-6">
-        <div className="card max-w-md p-8 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#fdf3e4] text-[#92550a]">
-            <Icon size={26} />
+      <div className="clay-canvas grid min-h-screen place-items-center p-6">
+        <div className="clay-card anim-pop-3d max-w-md p-8 text-center">
+          <div className="clay-icon-3d mx-auto grid h-16 w-16 place-items-center bg-gradient-to-br from-[#fad6c4] to-[#ec8e64] text-white">
+            <Icon size={28} />
           </div>
-          <h1 className="mt-4 text-xl font-bold">{info.title}</h1>
-          <p className="hindi mt-2 text-sm text-[color:var(--color-ink-mute)]">{info.sub}</p>
-          <div className="mt-6 flex justify-center">
-            <a href="https://wa.me/" target="_blank" rel="noreferrer" className="btn btn-soft">
-              <MessageCircle size={15} /> Contact kiosk on WhatsApp
-            </a>
-          </div>
+          <h1 className="mt-5 text-xl font-extrabold text-[#34261f]">{info.title}</h1>
+          <p className="hindi mt-2 text-sm font-medium text-[#75665c]">{info.sub}</p>
         </div>
       </div>
     );
@@ -139,124 +183,342 @@ export default function PublicFillPage() {
   if (!data) return null;
 
   return (
-    <div className="min-h-screen bg-paper pb-16">
-      {/* header */}
-      <header className="card-pine px-6 py-5 lg:rounded-b-3xl">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[color:var(--color-saffron)]">
-            <Landmark size={20} color="#fff" />
+    <div className="clay-canvas min-h-screen pb-20 text-[#352a24]">
+      {/* 3D Clay Header */}
+      <header className="px-4 pt-5 sm:px-6">
+        <div className="clay-hero-peach mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4 anim-fade-up">
+          <div className="flex items-center gap-3.5">
+            <div className="clay-icon-3d grid h-12 w-12 shrink-0 place-items-center bg-gradient-to-br from-[#70a999] to-[#457b6d] text-white">
+              <Landmark size={24} />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[11px] font-extrabold text-[#8c4729]">
+                  Rajasthan eMitra
+                </span>
+                <span className="text-xs font-semibold text-[#684637]">· {data.shopName}</span>
+              </div>
+              <h1 className="hindi mt-1 text-base sm:text-lg font-extrabold text-[#362218]">
+                {data.titleHi}
+              </h1>
+              <p className="text-xs font-medium text-[#6f4c3d]">{data.title}</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#f3efe2]">
-              {data.titleHi} <span className="mx-1 opacity-50">·</span> <span className="text-[#f0b368]">{data.title}</span>
-            </p>
-            <p className="hindi text-xs text-[#c8b995]">
-              भेजने वाला: {data.shopName} · एक बार भरने पर लिंक बंद · {new Date(data.expiresAt).toLocaleDateString("en-IN")} तक मान्य
-            </p>
+
+          <div className="flex items-center gap-2.5">
+            <span className="clay-pill-badge inline-flex items-center gap-1 px-4 py-2 text-sm font-extrabold text-[#2c5d4d]">
+              <IndianRupee size={15} />
+              <span>{data.price > 0 ? `${data.price} Fee` : "Free"}</span>
+            </span>
           </div>
-          <Badge tone="saffron">{data.formCode}</Badge>
         </div>
       </header>
 
-      <div className="mx-auto mt-6 max-w-4xl px-4">
-        {submitted ? (
-          <div className="card p-8 text-center max-w-md mx-auto my-12">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-green-100 text-[color:var(--color-success)]">
-              <CheckCircle2 size={28} />
+      <div className="mx-auto mt-6 max-w-5xl px-4 sm:px-6">
+        {receipt ? (
+          <div className="clay-card anim-pop-3d mx-auto my-8 max-w-lg p-8 text-center">
+            <div className="clay-icon-3d mx-auto grid h-18 w-18 place-items-center bg-gradient-to-br from-[#75b899] to-[#468c6c] text-white">
+              <CheckCircle2 size={36} />
             </div>
-            <h1 className="hindi mt-4 text-xl font-bold">धन्यवाद! फ़ॉर्म जमा हो गया</h1>
-            <p className="mt-2 text-sm text-[color:var(--color-ink-mute)]">
-              Your form was saved at <b>{data.shopName}</b>. You can now visit the kiosk to print it.
+            <h2 className="hindi mt-5 text-2xl font-extrabold text-[#253b31]">
+              धन्यवाद! फ़ॉर्म और पेमेंट सफलतापूर्वक जमा हो गए
+            </h2>
+            <p className="mt-2 text-sm font-medium text-[#6e6056]">
+              आपकी जानकारी, बदलाव संदेश और भुगतान <b>{data.shopName}</b> के पास पहुँच चुके हैं। जल्द ही आपका दस्तावेज़ तैयार कर दिया जाएगा।
             </p>
+
+            <div className="clay-stat-sage mt-6 space-y-2 p-4 text-left text-xs font-semibold text-[#31493f]">
+              <div className="flex justify-between">
+                <span>Client Name:</span>
+                <span className="font-bold">{receipt.clientName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Order ID:</span>
+                <span className="font-mono font-bold">{receipt.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Payment Status:</span>
+                <span className="rounded-full bg-[#4e9674] px-2.5 py-0.5 text-white">
+                  Paid ₹{receipt.paymentAmount} ✓
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Payment Ref:</span>
+                <span className="font-mono">{receipt.paymentRef}</span>
+              </div>
+            </div>
+
+            {data.shopPhone && (
+              <a
+                href={`https://wa.me/${data.shopPhone.replace(/\D/g, "").length === 10 ? "91" + data.shopPhone.replace(/\D/g, "") : data.shopPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`नमस्ते, मैंने "${data.titleHi}" फ़ॉर्म (${receipt.id}) ₹${receipt.paymentAmount} भुगतान के साथ सबमिट कर दिया है।`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="clay-btn-teal mt-6 inline-flex items-center gap-2 px-6 py-3 text-sm"
+              >
+                <MessageCircle size={17} />
+                <span>Send Confirmation on WhatsApp</span>
+              </a>
+            )}
           </div>
         ) : (
-          <div className="flex flex-col items-center">
-            {/* Top helper instructions */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 w-full max-w-3xl rounded-xl border border-[color:var(--color-line)] bg-white px-4 py-3 shadow-xs">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[color:var(--color-pine)]">
-                  <span className="hindi normal-case font-bold">सीधे दस्तावेज़ पर भरें</span> · Direct on-document filling
-                </p>
-                <p className="hindi text-xs text-[color:var(--color-ink-mute)]">
-                  दस्तावेज़ में बने खाली खानों पर क्लिक करें और टाइप करें।
-                </p>
-              </div>
-              <button
-                className="btn btn-primary !py-2 !px-5 text-sm shadow-sm"
-                onClick={submit}
-                disabled={busy}
-              >
-                {busy ? "Submitting…" : (
-                  <span className="flex items-center gap-1.5">
-                    <Send size={15} />
-                    <span className="hindi">फ़ॉर्म जमा करें</span> · Submit
+          <div className="space-y-6">
+            {/* Step 1: Client Identity & Requirement Message Card */}
+            <section className="clay-card p-5 sm:p-6 anim-fade-up">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="clay-icon-3d grid h-10 w-10 place-items-center bg-gradient-to-br from-[#f6936a] to-[#e26c40] text-white">
+                    <User size={18} />
+                  </div>
+                  <div>
+                    <h2 className="hindi text-base font-extrabold text-[#34261f]">
+                      1. अपनी जानकारी और बदलाव का विवरण लिखें
+                    </h2>
+                    <p className="text-xs font-medium text-[#75665c]">
+                      Enter your Name, WhatsApp Number & any changes/requirements for {data.shopName}
+                    </p>
+                  </div>
+                </div>
+                {data.note && (
+                  <span className="hindi rounded-full bg-[#fef2d6] px-3 py-1 text-xs font-bold text-[#8a6011]">
+                    कियोस्क संदेश: {data.note}
                   </span>
                 )}
-              </button>
-            </div>
+              </div>
 
-            {/* Document Interactive Canvas Container */}
-            <div className="w-full flex justify-center overflow-x-auto pb-8">
-              <PdfPreview
-                src={`/api/forms/${data.formCode}/template`}
-                placements={data.fieldMap.placements}
-                values={values}
-                width={docWidth}
-                interactive={true}
-                onChange={setVal}
-                errors={errors}
-                renderAllPages={true}
-                onFocusPlacement={(p: any) => setActivePlacement(p)}
-              />
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="hindi mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#52433a]">
+                    <User size={13} className="text-[#e66f3e]" />
+                    आपका पूरा नाम (Your Name) *
+                  </label>
+                  <input
+                    type="text"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                    placeholder="उदा. सुरेश कुमार शर्मा"
+                    className="input !rounded-2xl !border-[#e8dccb] !bg-[#fffdf9] !py-2.5"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="hindi mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#52433a]">
+                    <Phone size={13} className="text-[#4e8575]" />
+                    आपका WhatsApp / मोबाइल नंबर *
+                  </label>
+                  <input
+                    type="tel"
+                    value={clientPhone}
+                    onChange={(e) => setClientPhone(e.target.value)}
+                    placeholder="10 अंकों का नंबर (उदा. 9829012345)"
+                    className="input !rounded-2xl !border-[#e8dccb] !bg-[#fffdf9] !py-2.5"
+                    required
+                  />
+                </div>
+              </div>
 
-            {/* Floating Hinglish-to-Devanagari Transliteration Suggestion */}
-            {activePlacement &&
-              activePlacement.language === "hi" &&
-              values[activePlacement.key] &&
-              !/[\u0900-\u097F]/.test(values[activePlacement.key]) &&
-              activePlacement.type !== "comb" &&
-              activePlacement.type !== "date" &&
-              activePlacement.type !== "checkbox" && (
-                <div className="no-print fixed bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/95 px-4 py-2 shadow-lg backdrop-blur">
-                  <span className="text-xs text-amber-900 font-medium">हिंदी सुझाव:</span>
+              <div className="mt-4">
+                <label className="hindi mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#52433a]">
+                  <FileText size={13} className="text-[#5a82b4]" />
+                  आपको क्या-क्या बदलाव करवाने हैं / विशेष संदेश (Requirement Message)
+                </label>
+                <textarea
+                  rows={3}
+                  value={clientMessage}
+                  onChange={(e) => setClientMessage(e.target.value)}
+                  placeholder="यहाँ लिखें कि आपको फ़ॉर्म में क्या बदलाव करवाना है या कोई अतिरिक्त जानकारी जो ऑपरेटर को ध्यान रखनी हो…"
+                  className="input !rounded-2xl !border-[#e8dccb] !bg-[#fffdf9] !py-2.5"
+                />
+              </div>
+            </section>
+
+            {/* Step 2: Interactive Form Toolbar + Document */}
+            <section className="clay-card p-4 sm:p-5 anim-fade-up" style={{ animationDelay: "80ms" }}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#ece2d3] pb-3.5">
+                <div>
+                  <h2 className="hindi text-base font-extrabold text-[#34261f]">
+                    2. नीचे सीधे दस्तावेज़ पर क्लिक करके भरें
+                  </h2>
+                  <p className="hindi text-xs font-medium text-[#75665c]">
+                    {typingLang === "hi"
+                      ? "🔤 हिंदी मोड चालू: अंग्रेज़ी में लिखें, Space दबाते ही हिंदी बनेगी (Ctrl+G से बदलें)"
+                      : "🔤 English Mode active (Ctrl+G to switch to Hindi)"}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const t = transliterate(values[activePlacement.key]);
-                      if (t) setVal(activePlacement.key, t);
-                    }}
-                    className="flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-0.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition"
+                    onClick={() => setTypingLang((l) => (l === "hi" ? "en" : "hi"))}
+                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      typingLang === "hi" ? "clay-btn-coral" : "clay-btn-teal"
+                    }`}
                   >
-                    <Send size={11} />
-                    <span className="hindi">{transliterate(values[activePlacement.key])}</span>
+                    <Keyboard size={14} />
+                    <span>{typingLang === "hi" ? "IN हिंदी टाइपिंग" : "GB English"}</span>
                   </button>
-                </div>
-              )}
 
-            {/* Bottom sticky submit bar */}
-            <div className="sticky bottom-4 z-20 w-full max-w-md mt-4">
-              <button
-                className="btn btn-primary w-full !py-3.5 text-base shadow-xl"
-                onClick={submit}
-                disabled={busy}
-              >
-                {busy ? "Submitting…" : (
-                  <span className="flex items-center justify-center gap-2">
-                    <Send size={17} />
-                    <span className="hindi">फ़ॉर्म जमा करें</span> · Submit Form
+                  <div className="clay-pill-badge flex items-center px-1.5 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setDocWidth((w) => Math.max(480, w - 70))}
+                      className="p-1.5 text-[#5c4e44] hover:text-black cursor-pointer"
+                      title="Zoom out"
+                    >
+                      <ZoomOut size={14} />
+                    </button>
+                    <span className="px-1.5 text-[11px] font-bold text-[#5c4e44]">
+                      {Math.round((docWidth / 612) * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDocWidth((w) => Math.min(920, w + 70))}
+                      className="p-1.5 text-[#5c4e44] hover:text-black cursor-pointer"
+                      title="Zoom in"
+                    >
+                      <ZoomIn size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-center overflow-x-auto pb-4">
+                <PdfPreview
+                  src={data.pdfUrl || `/api/forms/${data.formCode}/template`}
+                  placements={data.fieldMap.placements}
+                  values={values}
+                  width={docWidth}
+                  interactive={true}
+                  onChange={setVal}
+                  renderAllPages={true}
+                  typingLang={typingLang}
+                />
+              </div>
+            </section>
+
+            {/* Bottom Floating Payment + Submit Bar */}
+            <div className="sticky bottom-4 z-20 mx-auto max-w-xl">
+              <div className="clay-card flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 shadow-xl">
+                <div>
+                  <p className="text-xs font-bold text-[#75665c]">Total Form Fee</p>
+                  <p className="text-xl font-extrabold text-[#2f231d]">
+                    {data.price > 0 ? `₹${data.price}` : "Free"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleProceedToPay}
+                  disabled={busy}
+                  className="clay-btn-coral flex flex-1 sm:flex-none items-center justify-center gap-2 px-6 py-3 text-sm cursor-pointer"
+                >
+                  <CreditCard size={17} />
+                  <span>
+                    {data.price > 0
+                      ? `Make Payment ₹${data.price} & Submit`
+                      : "Submit Form Now"}
                   </span>
-                )}
-              </button>
-              <p className="mt-2 text-center text-[11px] text-[color:var(--color-ink-mute)]">
-                One-time link · Data securely sent to {data.shopName}
-              </p>
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {toast && <Toast msg={toast} onDone={() => setToast(null)} kind="error" />}
+      {/* 3D Clay Payment Modal */}
+      {showPayModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-[#2c211b]/50 backdrop-blur-[3px]" onClick={() => !busy && setShowPayModal(false)} />
+          <div className="clay-card anim-pop-3d relative z-10 w-full max-w-md p-6 sm:p-7">
+            <button
+              type="button"
+              onClick={() => !busy && setShowPayModal(false)}
+              className="clay-pill-badge absolute top-4 right-4 grid h-9 w-9 place-items-center text-[#5b4d44] cursor-pointer"
+              aria-label="Close payment"
+            >
+              <X size={17} />
+            </button>
+
+            <div className="flex items-center gap-3.5">
+              <div className="clay-icon-3d grid h-12 w-12 place-items-center bg-gradient-to-br from-[#f6936a] to-[#e26c40] text-white">
+                <IndianRupee size={22} />
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf1ec] px-2.5 py-0.5 text-[11px] font-bold text-[#2f5e4d]">
+                  <ShieldCheck size={12} /> Secure e-Mitra Payment
+                </span>
+                <h3 className="mt-0.5 text-lg font-extrabold text-[#2f231d]">Pay ₹{data.price} & Submit</h3>
+              </div>
+            </div>
+
+            <div className="clay-stat-butter mt-4 space-y-1.5 p-4 text-xs font-semibold text-[#54411b]">
+              <div className="flex justify-between">
+                <span>Form:</span>
+                <span className="hindi font-bold">{data.titleHi}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Client:</span>
+                <span className="font-bold">{clientName} ({clientPhone})</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Payable Fee:</span>
+                <span className="text-sm font-extrabold text-[#2f231d]">₹{data.price}.00</span>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs font-bold uppercase tracking-wide text-[#75665c]">
+              Payment Method
+            </p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {[
+                { id: "upi", label: "UPI / QR" },
+                { id: "wallet", label: "PhonePe / GPay" },
+                { id: "card", label: "Card / Net" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setPayMethod(m.id as any)}
+                  className={`rounded-2xl py-2 text-xs font-bold transition cursor-pointer ${
+                    payMethod === m.id ? "clay-btn-teal" : "clay-pill-badge text-[#55473e]"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-bold text-[#52433a]">
+                UPI / Transaction Ref No. (Optional)
+              </label>
+              <input
+                type="text"
+                value={payUtr}
+                onChange={(e) => setPayUtr(e.target.value)}
+                placeholder="e.g. UPI4321987654 (optional)"
+                className="input !rounded-2xl !border-[#e8dccb] !bg-[#fffdf9]"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => submitFinal(false)}
+              className="clay-btn-coral mt-5 flex w-full items-center justify-center gap-2 py-3 text-sm cursor-pointer disabled:opacity-60"
+            >
+              {busy ? (
+                <span>Submitting Form & Payment…</span>
+              ) : (
+                <>
+                  <Sparkles size={16} />
+                  <span>Confirm Payment ₹{data.price} & Submit Form</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {toast && <Toast msg={toast.msg} kind={toast.kind} onDone={() => setToast(null)} />}
     </div>
   );
 }

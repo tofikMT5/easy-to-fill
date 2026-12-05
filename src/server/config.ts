@@ -81,7 +81,8 @@ export function defaultAdminEmail(): string {
   return (process.env.ADMIN_EMAIL || "admin@easytofill.in").trim().toLowerCase();
 }
 
-export function publicBaseUrl(): string {
+export function publicBaseUrl(reqOrigin?: string): string {
+  if (reqOrigin && /^https?:\/\//i.test(reqOrigin)) return reqOrigin.replace(/\/$/, "");
   return PUBLIC_BASE_URL;
 }
 

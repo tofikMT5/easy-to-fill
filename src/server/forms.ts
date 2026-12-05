@@ -42,7 +42,7 @@ export const placementSchema = z.object({
 
 export const fieldMapSchema = z.object({
   version: z.number().default(1),
-  placements: z.array(placementSchema).max(80),
+  placements: z.array(placementSchema).max(200),
 });
 
 export type Placement = z.infer<typeof placementSchema>;
@@ -258,6 +258,32 @@ export function validateFieldMap(map: any): { ok: boolean; parsed?: FieldMap; er
   }
   // same key placements should ideally have the same group (not enforced)
   return { ok: true, parsed: res.data, errors: [] };
+}
+
+/** Sanitize partial/flexible values for interactive on-document client or operator saves. */
+export function sanitizePartialValues(
+  placements: Placement[],
+  raw: Record<string, any>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const byKey = new Map<string, Placement>();
+  for (const p of placements) {
+    if (!byKey.has(p.key)) byKey.set(p.key, p);
+  }
+  for (const [key, rawVal] of Object.entries(raw || {})) {
+    if (rawVal === null || rawVal === undefined) continue;
+    const p = byKey.get(key);
+    if (p) {
+      if (p.type === "checkbox" || p.type === "tick") {
+        out[key] = rawVal === "true" || rawVal === true || rawVal === "1" || rawVal === "✓" ? "true" : "false";
+      } else {
+        out[key] = String(rawVal).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").slice(0, 600);
+      }
+    } else if (/^[a-zA-Z0-9_.-]{1,60}$/.test(key)) {
+      out[key] = String(rawVal).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").slice(0, 600);
+    }
+  }
+  return out;
 }
 
 /** Merge per-placement defaults for a new placement created in the mapper. */
