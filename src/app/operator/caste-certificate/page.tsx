@@ -318,7 +318,7 @@ export default function CasteCertificatePage() {
       <div className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/95 p-3.5 shadow-sm backdrop-blur">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push("/operator/forms")}
+            onClick={() => router.push("/operator")}
             className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition cursor-pointer"
             title="Back to Form Library"
           >

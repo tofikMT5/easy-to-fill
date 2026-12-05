@@ -398,7 +398,7 @@ export default function BirthCertificatePage() {
       <div className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/95 p-3.5 shadow-sm backdrop-blur">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push("/operator/forms")}
+            onClick={() => router.push("/operator")}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-[color:var(--color-line)] bg-white text-gray-700 hover:bg-gray-100 transition"
             title="वापस फ़ॉर्म सूची पर जाएँ"
           >

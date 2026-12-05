@@ -171,6 +171,261 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ==========================================================================
+   3D Claymorphic Pastel Theme & Tactile Animations (Reference Design System)
+   ========================================================================== */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(0.8deg); }
+}
+
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes waveHand {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(18deg); }
+  30% { transform: rotate(-10deg); }
+  45% { transform: rotate(16deg); }
+  60% { transform: rotate(0deg); }
+}
+
+@keyframes fadeUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes popIn3d {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.anim-float-slow { animation: floatSlow 4.8s ease-in-out infinite; }
+.anim-float-gentle { animation: floatGentle 3.6s ease-in-out infinite; }
+.anim-wave { display: inline-block; transform-origin: 70% 70%; animation: waveHand 2.6s ease-in-out infinite; }
+.anim-fade-up { animation: fadeUpIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-pop-3d { animation: popIn3d 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Soft Warm Cream Workspace Background */
+.clay-canvas {
+  background: radial-gradient(circle at 12% 10%, #fffaf2 0%, #faf3e8 48%, #f4ebdc 100%);
+}
+
+/* Pastel Sage 3D Clay Sidebar */
+.clay-sidebar {
+  background: linear-gradient(172deg, #d3e2dc 0%, #bdd1ca 58%, #b3c8c0 100%);
+  box-shadow:
+    10px 0 32px -12px rgba(48, 69, 62, 0.22),
+    inset -2px 0 8px rgba(48, 69, 62, 0.08),
+    inset 2px 2px 10px rgba(255, 255, 255, 0.72);
+  color: #352b25;
+}
+
+.clay-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.72rem 1rem;
+  border-radius: 16px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #3f4b46;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.clay-nav-item:hover {
+  background: rgba(255, 255, 255, 0.45);
+  color: #242d29;
+  transform: translateX(3px);
+}
+
+.clay-nav-item.active {
+  background: linear-gradient(180deg, #ffffff 0%, #fdf8f0 100%);
+  color: #2c241f;
+  font-weight: 700;
+  box-shadow:
+    0 12px 24px -10px rgba(44, 66, 58, 0.28),
+    0 4px 10px -4px rgba(44, 66, 58, 0.14),
+    inset 0 2px 4px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 6px rgba(208, 198, 182, 0.25);
+  transform: translateY(-1px);
+}
+
+/* 3D Extruded Clay Surface Cards */
+.clay-card {
+  background: linear-gradient(165deg, #fffdf9 0%, #faf3e8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 24px;
+  box-shadow:
+    0 16px 32px -14px rgba(96, 74, 54, 0.17),
+    0 6px 14px -6px rgba(96, 74, 54, 0.10),
+    inset 0 3px 6px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 10px rgba(226, 211, 189, 0.35);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clay-card-hover:hover {
+  transform: translateY(-5px) scale(1.01);
+  box-shadow:
+    0 24px 44px -14px rgba(96, 74, 54, 0.24),
+    0 10px 20px -8px rgba(96, 74, 54, 0.14),
+    inset 0 3px 8px rgba(255, 255, 255, 1),
+    inset 0 -4px 10px rgba(226, 211, 189, 0.4);
+}
+
+/* Pastel Hero Card (Warm Peach Clay) */
+.clay-hero-peach {
+  background: linear-gradient(135deg, #fde2d2 0%, #f8ccb4 55%, #f5bfa2 100%);
+  border: 1px solid rgba(255, 245, 238, 0.85);
+  border-radius: 28px;
+  box-shadow:
+    0 22px 42px -16px rgba(188, 108, 70, 0.28),
+    0 8px 16px -8px rgba(188, 108, 70, 0.16),
+    inset 0 4px 10px rgba(255, 255, 255, 0.72),
+    inset 0 -6px 14px rgba(214, 128, 86, 0.22);
+}
+
+/* Pastel Stat Cards */
+.clay-stat-sage {
+  background: linear-gradient(155deg, #eaf1ec 0%, #dae6de 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 28px -12px rgba(64, 92, 78, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.92),
+    inset 0 -4px 8px rgba(173, 196, 181, 0.3);
+}
+.clay-stat-peach {
+  background: linear-gradient(155deg, #fde9de 0%, #fad6c4 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 28px -12px rgba(186, 102, 68, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.92),
+    inset 0 -4px 8px rgba(235, 169, 138, 0.3);
+}
+.clay-stat-butter {
+  background: linear-gradient(155deg, #fef2d6 0%, #fbe3b2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 28px -12px rgba(184, 136, 48, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.92),
+    inset 0 -4px 8px rgba(235, 195, 114, 0.32);
+}
+.clay-stat-sky {
+  background: linear-gradient(155deg, #e5eef8 0%, #d2e2f2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 28px -12px rgba(72, 106, 146, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.92),
+    inset 0 -4px 8px rgba(164, 190, 219, 0.3);
+}
+
+/* Raised 3D Squircle Icon Badges */
+.clay-icon-3d {
+  border-radius: 16px;
+  box-shadow:
+    0 10px 20px -6px rgba(0, 0, 0, 0.22),
+    inset 0 3px 5px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.18);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tactile 3D Pill Search / Filter Bar */
+.clay-input-pill {
+  background: linear-gradient(180deg, #fffdf9 0%, #f7efe2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  box-shadow:
+    0 10px 24px -12px rgba(96, 74, 54, 0.2),
+    inset 0 2px 4px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 5px rgba(220, 205, 182, 0.35);
+  transition: all 0.2s ease;
+}
+.clay-input-pill:focus-within {
+  box-shadow:
+    0 12px 28px -10px rgba(235, 126, 78, 0.28),
+    0 0 0 3px rgba(242, 141, 100, 0.25),
+    inset 0 2px 4px rgba(255, 255, 255, 1);
+}
+
+/* Tactile 3D Buttons */
+.clay-btn-coral {
+  background: linear-gradient(180deg, #f89d75 0%, #ec7b4c 100%);
+  color: #ffffff;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 232, 220, 0.45);
+  box-shadow:
+    0 10px 20px -6px rgba(222, 103, 56, 0.52),
+    inset 0 2px 4px rgba(255, 255, 255, 0.52),
+    inset 0 -3px 6px rgba(185, 68, 25, 0.32);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.clay-btn-coral:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 14px 26px -6px rgba(222, 103, 56, 0.62),
+    inset 0 2px 5px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 6px rgba(185, 68, 25, 0.32);
+}
+.clay-btn-coral:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.clay-btn-teal {
+  background: linear-gradient(180deg, #7fb5a6 0%, #5c9888 100%);
+  color: #ffffff;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 10px 20px -6px rgba(68, 122, 106, 0.48),
+    inset 0 2px 4px rgba(255, 255, 255, 0.5),
+    inset 0 -3px 6px rgba(42, 88, 74, 0.32);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.clay-btn-teal:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 14px 26px -6px rgba(68, 122, 106, 0.58),
+    inset 0 2px 5px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 6px rgba(42, 88, 74, 0.32);
+}
+.clay-btn-teal:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.clay-pill-badge {
+  background: linear-gradient(180deg, #fffdf9 0%, #f6ecdd 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  box-shadow:
+    0 6px 14px -6px rgba(96, 74, 54, 0.16),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95);
+}
+
+/* ==========================================================================
    e-Mitra Universal Document Print Engine
    Locks PDF Canvas and Typed Form Overlay Together on Every Sheet
    Zero Blank Pages, Zero Margins, Perfect Vector Alignment
@@ -221,6 +476,18 @@ body {
   [role="alert"],
   button:not(.print-field-box) {
     display: none !important;
+  }
+
+  .print-only-root {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   /* 3. Physical Document Sheets */

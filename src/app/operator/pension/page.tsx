@@ -446,7 +446,7 @@ export default function PensionPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => router.push("/operator/forms")}
+            onClick={() => router.push("/operator")}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-[color:var(--color-line)] text-gray-600 hover:bg-gray-100 transition"
             title="वापस फ़ॉर्म सूची"
           >

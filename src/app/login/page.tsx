@@ -61,7 +61,7 @@ export default function LoginPage() {
             <Landmark size={22} color="#fff" />
           </div>
           <div>
-            <p className="text-lg font-bold leading-tight">Easy to Fill</p>
+            <p className="text-lg font-bold leading-tight">Rajasthan eMitra</p>
             <p className="hindi text-sm text-[#cdbb95]">ई-मित्र फ़ॉर्म सहायक</p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export default function LoginPage() {
               <Landmark size={20} color="#fff" />
             </div>
             <div>
-              <p className="font-bold leading-tight">Easy to Fill</p>
+              <p className="font-bold leading-tight">Rajasthan eMitra</p>
               <p className="hindi text-xs text-[color:var(--color-ink-mute)]">ई-मित्र फ़ॉर्म सहायक</p>
             </div>
           </div>

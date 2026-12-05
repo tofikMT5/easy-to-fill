@@ -56,7 +56,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Landmark size={18} color="#fff" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold leading-tight">Easy to Fill</p>
+            <p className="truncate text-sm font-bold leading-tight">Rajasthan eMitra</p>
             <p className="text-[11px] text-[#b9c6b2]">Super admin console</p>
           </div>
         </div>

@@ -75,7 +75,7 @@ export default function FillPage() {
   if (err)
     return (
       <div className="mx-auto max-w-3xl">
-        <button onClick={() => router.push("/operator/forms")} className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--color-saffron-deep)] hover:underline">
+        <button onClick={() => router.push("/operator")} className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--color-saffron-deep)] hover:underline">
           <ArrowLeft size={15} /> Back to library
         </button>
         <div className="card p-8 text-center">
@@ -209,7 +209,7 @@ export default function FillPage() {
       <div className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/95 p-3.5 shadow-sm backdrop-blur">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push("/operator/forms")}
+            onClick={() => router.push("/operator")}
             className="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-card)] p-2 text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-cream)] transition"
             title="Back to Form Library"
           >

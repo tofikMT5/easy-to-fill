@@ -21,6 +21,7 @@ export interface PdfPreviewProps {
   onFocusPlacement?: (p: Placement | null) => void;
   renderAllPages?: boolean;
   onPageCountChange?: (count: number) => void;
+  onAllPagesRendered?: () => void;
   typingLang?: "hi" | "en";
 }
 
@@ -38,9 +39,17 @@ export default function PdfPreview({
   onFocusPlacement,
   renderAllPages = true,
   onPageCountChange,
+  onAllPagesRendered,
   typingLang = "hi",
 }: PdfPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const renderedSetRef = useRef<Set<number>>(new Set());
+  const allRenderedFiredRef = useRef(false);
+  const onAllRenderedRef = useRef(onAllPagesRendered);
+  const onPageCountRef = useRef(onPageCountChange);
+  onAllRenderedRef.current = onAllPagesRendered;
+  onPageCountRef.current = onPageCountChange;
+
   const [scale, setScale] = useState(width / BASE);
   const [numPages, setNumPages] = useState(1);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -52,6 +61,9 @@ export default function PdfPreview({
     let cancelled = false;
     setLoading(true);
     setErr(null);
+    setPdfDoc(null);
+    renderedSetRef.current = new Set();
+    allRenderedFiredRef.current = false;
 
     (async () => {
       try {
@@ -67,7 +79,7 @@ export default function PdfPreview({
         }
         setPdfDoc(doc);
         setNumPages(doc.numPages);
-        onPageCountChange?.(doc.numPages);
+        onPageCountRef.current?.(doc.numPages);
         setLoading(false);
       } catch (e: any) {
         if (!cancelled) {
@@ -80,7 +92,7 @@ export default function PdfPreview({
     return () => {
       cancelled = true;
     };
-  }, [src, onPageCountChange]);
+  }, [src]);
 
   // Update scale when width changes
   useEffect(() => {
@@ -140,6 +152,13 @@ export default function PdfPreview({
             errors={errors}
             onFocusField={onFocusField || onFocusPlacement}
             typingLang={typingLang}
+            onRendered={() => {
+              renderedSetRef.current.add(pgNum);
+              if (!allRenderedFiredRef.current && renderedSetRef.current.size >= activePages.length) {
+                allRenderedFiredRef.current = true;
+                onAllRenderedRef.current?.();
+              }
+            }}
           />
         ))}
 
@@ -176,6 +195,17 @@ const PRINT_CSS = `
   }
   .no-print, aside, header, nav, footer, .badge, .toast, [role="status"], [role="alert"], button:not(.print-field-box) {
     display: none !important;
+  }
+  .print-only-root {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   .document-container {
     display: block !important;
@@ -316,6 +346,7 @@ function SinglePage({
   errors,
   onFocusField,
   typingLang = "hi",
+  onRendered,
 }: {
   pdfDoc: any;
   pageNum: number;
@@ -329,7 +360,10 @@ function SinglePage({
   errors?: Record<string, string>;
   onFocusField?: (p: Placement) => void;
   typingLang?: "hi" | "en";
+  onRendered?: () => void;
 }) {
+  const onRenderedRef = useRef(onRendered);
+  onRenderedRef.current = onRendered;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
   const [rendered, setRendered] = useState(false);
@@ -401,6 +435,7 @@ function SinglePage({
         renderTaskRef.current = null;
         if (!cancelled) {
           setRendered(true);
+          onRenderedRef.current?.();
         }
       } catch (e: any) {
         if (e?.name === "RenderingCancelledException") {
