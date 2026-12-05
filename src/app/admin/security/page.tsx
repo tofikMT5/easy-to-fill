@@ -38,39 +38,42 @@ export default function SecurityPage() {
     return r.action.includes(needle) || r.actorType.includes(needle) || (r.ip ?? "").includes(needle) || (r.actorId ?? "").includes(needle);
   });
 
-  if (err) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[color:var(--color-error)]">{err}</p>;
-  if (!rows) return <Spinner label="Loading security log…" />;
+  if (err) return <div className="clay-card p-6 text-sm font-bold text-red-700">{err}</div>;
+  if (!rows) return <div className="clay-card p-10"><Spinner label="Loading security log…" /></div>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 anim-fade-up">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <ShieldCheck size={22} className="text-[color:var(--color-pine)]" /> Security log
+          <h1 className="flex items-center gap-2 text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#34261f]">
+            <ShieldCheck size={24} className="text-[#4e8575]" /> Security log
           </h1>
-          <p className="mt-1 text-sm text-[color:var(--color-ink-mute)]">
+          <p className="text-xs font-medium text-[#7b6c61]">
             {rows.length} recent events · IP + action only, no personal data, no form contents
           </p>
         </div>
-        <input
-          className="input w-56"
-          placeholder="Filter action / IP…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <div className="clay-input-pill px-4 py-2">
+          <input
+            className="w-56 bg-transparent text-sm font-medium outline-none"
+            placeholder="Filter action / IP…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
       </div>
 
-      <div className="card overflow-hidden">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Action</th>
-              <th>Actor</th>
-              <th>Details</th>
-              <th>IP</th>
-            </tr>
-          </thead>
+      <div className="clay-card overflow-hidden p-2 sm:p-3 anim-fade-up" style={{ animationDelay: "60ms" }}>
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead>
+              <tr className="!bg-transparent">
+                <th>Time</th>
+                <th>Action</th>
+                <th>Actor</th>
+                <th>Details</th>
+                <th>IP</th>
+              </tr>
+            </thead>
           <tbody>
             {filtered.map((r) => (
               <tr key={r.id}>
@@ -99,9 +102,10 @@ export default function SecurityPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
-      <div className="card p-4 text-xs leading-relaxed text-[color:var(--color-ink-mute)]">
+      <div className="clay-stat-sage p-4 text-xs leading-relaxed text-[#42574d]">
         <b className="text-[color:var(--color-ink-soft)]">Model:</b> bcrypt cost 12 · sessions are SHA-256 hashed 256-bit tokens (HttpOnly, SameSite=Lax, 12 h TTL) ·
         login rate limit 10 / 5 min · lock after 5 failures (15 min) · CSRF via X-Requested-With + origin check ·
         submissions AES-256-GCM at rest · share tokens single-use · this log never contains form values.

@@ -62,22 +62,24 @@ export default function AdminTickets() {
     }
   }
 
-  if (err) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[color:var(--color-error)]">{err}</p>;
-  if (!tickets) return <Spinner label="Loading tickets…" />;
+  if (err) return <div className="clay-card p-6 text-sm font-bold text-red-700">{err}</div>;
+  if (!tickets) return <div className="clay-card p-10"><Spinner label="Loading tickets…" /></div>;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-5xl space-y-6 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 anim-fade-up">
         <div>
-          <h1 className="text-2xl font-bold">Support inbox</h1>
-          <p className="mt-1 text-sm text-[color:var(--color-ink-mute)]">Tickets from kiosk operators</p>
+          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#34261f]">Support inbox</h1>
+          <p className="text-xs font-medium text-[#7b6c61]">Tickets from kiosk operators</p>
         </div>
-        <div className="flex gap-1 rounded-xl bg-[color:var(--color-cream)] p-1">
+        <div className="flex flex-wrap gap-2">
           {["all", "open", "answered", "closed"].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize ${filter === f ? "bg-white shadow" : "text-[color:var(--color-ink-mute)]"}`}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize cursor-pointer transition ${
+                filter === f ? "clay-btn-coral" : "clay-pill-badge text-[#4c3e35]"
+              }`}
             >
               {f}
             </button>
@@ -85,19 +87,19 @@ export default function AdminTickets() {
         </div>
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="clay-card overflow-hidden p-2 anim-fade-up" style={{ animationDelay: "60ms" }}>
         {tickets.length === 0 ? (
           <EmptyState icon={<Inbox size={26} />} title="Inbox zero" sub={`No ${filter === "all" ? "" : filter + " "}tickets right now.`} />
         ) : (
-          <ul className="divide-y divide-[#f0ead9]">
+          <ul className="divide-y divide-[#ece2d3]">
             {tickets.map((t) => (
-              <li key={t.id} className="flex cursor-pointer flex-wrap items-center gap-3 px-5 py-4 hover:bg-[#fbf7ec]" onClick={() => { setOpenId(t.id); setReply(t.reply ?? ""); }}>
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--color-pine-soft)] text-sm font-bold text-[color:var(--color-pine)]">
+              <li key={t.id} className="flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl px-4 py-3.5 transition hover:bg-[#faf2e5]" onClick={() => { setOpenId(t.id); setReply(t.reply ?? ""); }}>
+                <div className="clay-icon-3d grid h-10 w-10 shrink-0 place-items-center bg-gradient-to-br from-[#6da594] to-[#4e8575] text-sm font-extrabold text-white">
                   {t.operator?.name?.[0]?.toUpperCase() ?? "?"}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{t.subject}</p>
-                  <p className="truncate text-xs text-[color:var(--color-ink-mute)]">
+                  <p className="truncate text-sm font-extrabold text-[#2f231d]">{t.subject}</p>
+                  <p className="truncate text-xs font-medium text-[#7b6c61]">
                     {t.operator?.name ?? "unknown"} · {t.operator?.email} · {formatDateTime(t.createdAt)}
                   </p>
                 </div>

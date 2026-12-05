@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Save, Printer, MessageCircle, Sparkles, ZoomIn, ZoomOut, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowLeft, Save, Printer, MessageCircle, Sparkles, ZoomIn, ZoomOut, CheckCircle2, RotateCcw, Keyboard } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { FormDetail, UIField, Placement } from "@/lib/types";
 import { transliterate } from "@/lib/transliterate";
@@ -51,6 +51,18 @@ export default function FillPage() {
 
   // Document Zoom control
   const [docWidth, setDocWidth] = useState(740);
+  const [typingLang, setTypingLang] = useState<"hi" | "en">("hi");
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        setTypingLang((l) => (l === "hi" ? "en" : "hi"));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   // Active field tracking for keyboard and transliteration hints
   const [activePlacement, setActivePlacement] = useState<Placement | null>(null);
@@ -236,6 +248,21 @@ export default function FillPage() {
             </a>
           )}
 
+          {/* Hindi / English Typing Toggle */}
+          <button
+            type="button"
+            onClick={() => setTypingLang((l) => (l === "hi" ? "en" : "hi"))}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              typingLang === "hi"
+                ? "border-amber-500 bg-amber-50 text-amber-900 shadow-xs"
+                : "border-emerald-600 bg-emerald-700 text-white"
+            }`}
+            title="Switch Typing Language (Ctrl+G)"
+          >
+            <Keyboard size={14} />
+            <span>{typingLang === "hi" ? "IN हिंदी टाइपिंग" : "GB English"}</span>
+          </button>
+
           {/* Zoom controls */}
           <div className="hidden sm:flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-1 py-0.5 text-xs">
             <button
@@ -330,6 +357,7 @@ export default function FillPage() {
             errors={errors}
             onFocusField={(p) => setActivePlacement(p)}
             renderAllPages={true}
+            typingLang={typingLang}
           />
         </div>
       </div>

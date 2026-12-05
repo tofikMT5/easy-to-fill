@@ -17,8 +17,19 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
   const form = rows[0];
   if (!form || !form.templateExists) return Response.json({ ok: false, error: "No template" }, { status: 404 });
 
+  const safe = code.replace(/[^a-zA-Z0-9._-]/g, "");
+
+  // Prefer DB-stored PDF bytes so newly imported PDFs work across serverless deployments (e.g. Vercel)
+  if (form.templatePdfBase64) {
+    try {
+      const bytes = Buffer.from(form.templatePdfBase64, "base64");
+      return pdfResponse(bytes, `${safe}.pdf`);
+    } catch {
+      // fall through to disk fallback
+    }
+  }
+
   try {
-    const safe = code.replace(/[^a-zA-Z0-9._-]/g, "");
     const file = path.join(TEMPLATES_DIR, `${safe}.pdf`);
     const bytes = fs.readFileSync(file);
     return pdfResponse(bytes, `${safe}.pdf`);

@@ -7,10 +7,11 @@ import { operatorsTable, ticketsTable, formsTable, submissionsTable } from "@/db
 import { requireRole } from "@/server/session";
 import { checkCsrf, getClientIp } from "@/server/csrf";
 import { logAudit } from "@/server/audit";
-import { hashPassword, generateOneTimePassword } from "@/server/crypto";
+import { hashPassword, encryptString, decryptString, generateOneTimePassword } from "@/server/crypto";
 import { z } from "zod";
-import { validateFieldMap, fieldMapSchema, sampleValue } from "@/server/forms";
-import { generateTemplatePdf } from "@/server/template-gen";
+import { validateFieldMap, sampleValue } from "@/server/forms";
+import { getFormPlacements } from "@/lib/form-placements";
+import { CATEGORIES } from "@/server/catalog";
 import { TEMPLATES_DIR } from "@/server/config";
 import { fillPdf } from "@/server/pdf";
 import { pdfResponse } from "@/server/api";
@@ -26,6 +27,15 @@ const patchOperatorSchema = z.object({
   gst: z.string().max(30).optional().or(z.literal("")),
   isActive: z.boolean().optional(),
 });
+
+function safeDecrypt(cipher?: string | null): string | null {
+  if (!cipher) return null;
+  try {
+    return decryptString(cipher);
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ area: string; id: string }> }) {
   const { area, id } = await ctx.params;
@@ -46,8 +56,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ area: strin
       ok: true,
       data: {
         operator: {
-          id: o.id, name: o.name, email: o.email, phone: o.phone, address: o.address, gst: o.gst,
-          isActive: o.isActive, mustChangePassword: o.mustChangePassword, lastLoginAt: o.lastLoginAt, createdAt: o.createdAt,
+          id: o.id,
+          name: o.name,
+          email: o.email,
+          phone: o.phone,
+          address: o.address,
+          gst: o.gst,
+          isActive: o.isActive,
+          mustChangePassword: o.mustChangePassword,
+          savedPassword: safeDecrypt(o.passwordEnc),
+          lastLoginAt: o.lastLoginAt,
+          createdAt: o.createdAt,
         },
         submissionsTotal: subsCount.length,
         topForms: Object.entries(formMap).sort((a, b) => b[1] - a[1]).slice(0, 6),
@@ -61,6 +80,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ area: strin
     const rows = await db.select().from(formsTable).where(eq(formsTable.code, id)).limit(1);
     const f = rows[0];
     if (!f) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
+
+    // If built-in authentic form only had key placeholders in DB, enrich with real placements for visual editing
+    let fieldMap = f.fieldMap;
+    const firstPlacement = fieldMap?.placements?.[0];
+    if (!firstPlacement || typeof firstPlacement.x !== "number") {
+      const authentic = getFormPlacements(f.code);
+      if (authentic) {
+        fieldMap = { version: 1, placements: authentic };
+      }
+    }
+
     return Response.json({
       ok: true,
       data: {
@@ -72,7 +102,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ area: strin
         published: f.published,
         pageCount: f.pageCount,
         templateExists: f.templateExists,
-        fieldMap: f.fieldMap,
+        fieldMap,
       },
     });
   }
@@ -97,7 +127,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ area: str
   const ip = getClientIp(req);
 
   let body: any;
-  try { body = await req.json(); } catch { return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 }); }
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+  }
 
   if (area === "operators") {
     const parsed = patchOperatorSchema.safeParse(body);
@@ -110,44 +144,82 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ area: str
       const dup = await db.select().from(operatorsTable).where(eq(operatorsTable.email, email)).limit(1);
       if (dup[0]) return Response.json({ ok: false, error: "Email already in use" }, { status: 409 });
     }
-    await db.update(operatorsTable).set({
-      name: parsed.data.name,
-      email,
-      phone: parsed.data.phone === undefined ? undefined : parsed.data.phone || null,
-      address: parsed.data.address === undefined ? undefined : parsed.data.address || null,
-      gst: parsed.data.gst === undefined ? undefined : parsed.data.gst || null,
-      isActive: parsed.data.isActive,
-      updatedAt: new Date(),
-    }).where(eq(operatorsTable.id, id));
+    await db
+      .update(operatorsTable)
+      .set({
+        name: parsed.data.name,
+        email,
+        phone: parsed.data.phone === undefined ? undefined : parsed.data.phone || null,
+        address: parsed.data.address === undefined ? undefined : parsed.data.address || null,
+        gst: parsed.data.gst === undefined ? undefined : parsed.data.gst || null,
+        isActive: parsed.data.isActive,
+        updatedAt: new Date(),
+      })
+      .where(eq(operatorsTable.id, id));
     await logAudit("operator.update", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { operatorId: id, fields: Object.keys(parsed.data) } });
     return Response.json({ ok: true, data: { id } });
   }
 
   if (area === "forms") {
-    const fieldMapRaw = body?.fieldMap;
-    if (!fieldMapRaw) return Response.json({ ok: false, error: "fieldMap required" }, { status: 400 });
-    const v = validateFieldMap(fieldMapRaw);
-    if (!v.ok || !v.parsed) return Response.json({ ok: false, error: v.errors[0] ?? "Invalid field map", errors: v.errors }, { status: 400 });
-
     const rows = await db.select().from(formsTable).where(eq(formsTable.code, id)).limit(1);
     const f = rows[0];
     if (!f) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
 
-    // regenerate the template so labels/boxes stay in sync
-    try {
-      const spec = { code: f.code, title: f.title, titleHi: f.titleHi, category: f.category, categoryHi: f.categoryHi };
-      const pdfBytes = await generateTemplatePdf(spec, v.parsed.placements);
-      const safe = f.code.replace(/[^a-zA-Z0-9._-]/g, "");
-      fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
-      fs.writeFileSync(path.join(TEMPLATES_DIR, `${safe}.pdf`), pdfBytes);
-    } catch (e: any) {
-      return Response.json({ ok: false, error: `Template regeneration failed: ${e.message}` }, { status: 500 });
+    const updateFields: Record<string, any> = { updatedAt: new Date() };
+
+    if (typeof body?.title === "string" && body.title.trim()) {
+      updateFields.title = body.title.trim().slice(0, 140);
+    }
+    if (typeof body?.titleHi === "string" && body.titleHi.trim()) {
+      updateFields.titleHi = body.titleHi.trim().slice(0, 160);
+    }
+    if (typeof body?.category === "string") {
+      const catObj = CATEGORIES.find((c) => c.slug === body.category);
+      if (catObj) {
+        updateFields.category = catObj.slug;
+        updateFields.categoryHi = catObj.hi;
+      }
+    }
+    if (typeof body?.pageCount === "number" && body.pageCount >= 1 && body.pageCount <= 30) {
+      updateFields.pageCount = Math.round(body.pageCount);
+    }
+    if (typeof body?.published === "boolean") {
+      updateFields.published = body.published;
     }
 
-    const published = typeof body?.published === "boolean" ? body.published : f.published;
-    await db.update(formsTable).set({ fieldMap: v.parsed, published: published && true, updatedAt: new Date() }).where(eq(formsTable.code, id));
-    await logAudit("form.map_save", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { formCode: f.code, placements: v.parsed.placements.length, published } });
-    return Response.json({ ok: true, data: { code: f.code, placements: v.parsed.placements.length } });
+    if (body?.fieldMap) {
+      const v = validateFieldMap(body.fieldMap);
+      if (!v.ok || !v.parsed) return Response.json({ ok: false, error: v.errors[0] ?? "Invalid field map", errors: v.errors }, { status: 400 });
+      updateFields.fieldMap = v.parsed;
+    }
+
+    await db.update(formsTable).set(updateFields).where(eq(formsTable.code, id));
+    await logAudit("form.update", {
+      actorType: "admin",
+      actorId: auth.session.actorId,
+      ip,
+      meta: { formCode: f.code, published: updateFields.published ?? f.published },
+    });
+    return Response.json({ ok: true, data: { code: f.code } });
+  }
+
+  return Response.json({ ok: false, error: "Unknown area" }, { status: 404 });
+}
+
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ area: string; id: string }> }) {
+  const { area, id } = await ctx.params;
+  const auth = await requireRole(req, "admin");
+  if (!auth.ok) return new Response(null, { status: auth.reason === "forbidden" ? 403 : 401 });
+  const cs = checkCsrf(req);
+  if (!cs.ok) return Response.json({ ok: false, error: "CSRF check failed" }, { status: 403 });
+  const ip = getClientIp(req);
+
+  if (area === "forms") {
+    const rows = await db.select().from(formsTable).where(eq(formsTable.code, id)).limit(1);
+    if (!rows[0]) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
+    await db.delete(formsTable).where(eq(formsTable.code, id));
+    await logAudit("form.delete", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { formCode: id } });
+    return Response.json({ ok: true, data: { code: id } });
   }
 
   return Response.json({ ok: false, error: "Unknown area" }, { status: 404 });
@@ -162,21 +234,57 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ area: stri
   const ip = getClientIp(req);
 
   let body: any = {};
-  try { body = await req.json().catch(() => ({})); } catch { body = {}; }
+  try {
+    body = await req.json().catch(() => ({}));
+  } catch {
+    body = {};
+  }
 
   if (area === "operators") {
-    if (body?.op !== "reset-password") return Response.json({ ok: false, error: "Unknown op" }, { status: 400 });
     const rows = await db.select().from(operatorsTable).where(eq(operatorsTable.id, id)).limit(1);
     const o = rows[0];
     if (!o) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
-    const password = generateOneTimePassword(14);
-    const h = await hashPassword(password);
-    await db.update(operatorsTable).set({ passwordHash: h, mustChangePassword: true, failedAttempts: 0, lockUntil: null }).where(eq(operatorsTable.id, id));
-    // revoke their sessions
-    const { revokeSessionsFor } = await import("@/server/session");
-    await revokeSessionsFor("operator", id);
-    await logAudit("operator.reset_password", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { operatorId: id } });
-    return Response.json({ ok: true, data: { password } });
+
+    if (body?.op === "get-credentials") {
+      return Response.json({
+        ok: true,
+        data: {
+          id: o.id,
+          name: o.name,
+          email: o.email,
+          savedPassword: safeDecrypt(o.passwordEnc),
+          mustChangePassword: o.mustChangePassword,
+        },
+      });
+    }
+
+    if (body?.op === "reset-password" || body?.op === "set-password") {
+      const customPw = typeof body?.password === "string" ? body.password.trim() : "";
+      if (body?.op === "set-password" && customPw.length < 6) {
+        return Response.json({ ok: false, error: "Password must be at least 6 characters" }, { status: 400 });
+      }
+      const password = customPw.length >= 6 ? customPw : generateOneTimePassword(12);
+      const h = await hashPassword(password);
+      const enc = encryptString(password);
+      await db
+        .update(operatorsTable)
+        .set({
+          passwordHash: h,
+          passwordEnc: enc,
+          mustChangePassword: body?.op === "reset-password" && !customPw,
+          failedAttempts: 0,
+          lockUntil: null,
+        })
+        .where(eq(operatorsTable.id, id));
+      if (body?.op === "reset-password") {
+        const { revokeSessionsFor } = await import("@/server/session");
+        await revokeSessionsFor("operator", id);
+      }
+      await logAudit("operator.reset_password", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { operatorId: id } });
+      return Response.json({ ok: true, data: { password } });
+    }
+
+    return Response.json({ ok: false, error: "Unknown op" }, { status: 400 });
   }
 
   if (area === "tickets") {
@@ -218,7 +326,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ area: stri
         else if (p.type !== "static" && p.type !== "tick") values[p.key] = sampleValue(p);
       }
       const safe = f.code.replace(/[^a-zA-Z0-9._-]/g, "");
-      const templateBytes = fs.readFileSync(path.join(TEMPLATES_DIR, `${safe}.pdf`));
+      const templateBytes = f.templatePdfBase64
+        ? Buffer.from(f.templatePdfBase64, "base64")
+        : fs.readFileSync(path.join(TEMPLATES_DIR, `${safe}.pdf`));
       const out = await fillPdf({ templateBytes, fieldMap: v.parsed, values });
       await logAudit("form.test_print", { actorType: "admin", actorId: auth.session.actorId, ip, meta: { formCode: f.code } });
       return pdfResponse(out, `${f.code}-test.pdf`);

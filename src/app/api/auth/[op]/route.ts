@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/db";
 import { adminsTable, operatorsTable } from "@/db/schema";
-import { verifyPassword, hashPassword, generateId, newToken } from "@/server/crypto";
+import { verifyPassword, hashPassword, encryptString, generateId, newToken } from "@/server/crypto";
 import {
   createSession,
   getSession,
@@ -104,7 +104,12 @@ async function login(req: NextRequest) {
   // success
   const { raw, expiresAt } = await createSession(record.kind, record.row.id, ip);
   if (record.kind === "operator") {
-    await db.update(operatorsTable).set({ failedAttempts: 0, lockUntil: null, lastLoginAt: new Date() }).where(eq(operatorsTable.id, record.row.id));
+    await db.update(operatorsTable).set({
+      failedAttempts: 0,
+      lockUntil: null,
+      lastLoginAt: new Date(),
+      passwordEnc: encryptString(password),
+    }).where(eq(operatorsTable.id, record.row.id));
   } else {
     await db.update(adminsTable).set({ lastLoginAt: new Date() }).where(eq(adminsTable.id, record.row.id));
   }
@@ -153,7 +158,7 @@ async function me(req: NextRequest) {
   if (session.actorType === "admin") {
     const rows = await db.select().from(adminsTable).where(eq(adminsTable.id, session.actorId)).limit(1);
     const a = rows[0];
-    return NextResponse.json({ ok: true, data: { authenticated: true, role: "admin", id: a?.id, name: "Super Admin", email: a?.email, mustChangePassword: a?.mustChangePassword, shopName: "Easy to Fill" } });
+    return NextResponse.json({ ok: true, data: { authenticated: true, role: "admin", id: a?.id, name: "Super Admin", email: a?.email, mustChangePassword: a?.mustChangePassword, shopName: "Rajasthan eMitra" } });
   }
   const rows = await db.select().from(operatorsTable).where(eq(operatorsTable.id, session.actorId)).limit(1);
   const o = rows[0];
@@ -189,7 +194,7 @@ async function changePassword(req: NextRequest) {
   if (!o) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
   if (!(await verifyPassword(current, o.passwordHash))) return NextResponse.json({ ok: false, error: "Current password is incorrect" }, { status: 400 });
   const h = await hashPassword(next);
-  await db.update(operatorsTable).set({ passwordHash: h, mustChangePassword: false }).where(eq(operatorsTable.id, o.id));
+  await db.update(operatorsTable).set({ passwordHash: h, passwordEnc: encryptString(next), mustChangePassword: false }).where(eq(operatorsTable.id, o.id));
   await logAudit("password.change", { actorType: "operator", actorId: o.id, ip });
   return NextResponse.json({ ok: true, data: { changed: true } });
 }

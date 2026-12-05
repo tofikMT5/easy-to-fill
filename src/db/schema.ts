@@ -20,6 +20,7 @@ export const operatorsTable = pgTable("operators", {
   address: text("address"),
   gst: text("gst"),
   passwordHash: text("password_hash").notNull(),
+  passwordEnc: text("password_enc"),
   mustChangePassword: boolean("must_change_password").notNull().default(true),
   isActive: boolean("is_active").notNull().default(true),
   failedAttempts: integer("failed_attempts").notNull().default(0),
@@ -53,6 +54,7 @@ export const formsTable = pgTable("forms", {
   categoryHi: text("category_hi").notNull(),
   published: boolean("published").notNull().default(false),  // visible as Fill online
   templateExists: boolean("template_exists").notNull().default(true),
+  templatePdfBase64: text("template_pdf_base64"),
   pageCount: integer("page_count").notNull().default(1),
   fieldMap: jsonb("field_map").$type<any>(),
   sort: integer("sort").notNull().default(0),
