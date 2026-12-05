@@ -598,7 +598,7 @@ export default function AdminForms() {
                         P{pl.page}
                       </span>
                       <input
-                        className="input hindi flex-1 min-w-0 !py-1 text-xs"
+                        className="input hindi !w-auto flex-1 min-w-0 !py-1 text-xs"
                         value={pl.labelHi}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -615,7 +615,7 @@ export default function AdminForms() {
                         }}
                       />
                       <select
-                        className="input w-24 shrink-0 !py-1 text-xs"
+                        className="input !w-28 shrink-0 !py-1 text-xs"
                         value={pl.language}
                         onChange={(e) => {
                           const lang = e.target.value as "hi" | "en";
